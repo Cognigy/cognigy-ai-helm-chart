@@ -117,6 +117,14 @@ directly; cognigyEnv keys are passed through by cognigy-common.cognigyEnv.config
 {{- $_ := set $derived "FEATURE_INSIGHTS_BUSINESS_DASHBOARD_DIRECT_POSTGRESQL" "true" }}
 {{- end }}
 
+{{- /* The flag must follow the routing: forward-auth without the flag 401s every request, the flag without forward-auth crash-loops on the missing key. */ -}}
+{{- if hasKey .Values.cognigyEnv "FEATURE_INSIGHTS_API_AUTH_GATEWAY" }}
+{{- fail "cognigyEnv.FEATURE_INSIGHTS_API_AUTH_GATEWAY must not be set; use serviceInsightsApi.authGateway.enabled instead." }}
+{{- end }}
+{{- if include "cognigy-ai.insights.api.authGateway.enabled" $ }}
+{{- $_ := set $derived "FEATURE_INSIGHTS_API_AUTH_GATEWAY" "true" }}
+{{- end }}
+
 {{- if .Values.knowledgeSearch.enabled }}
 {{- $_ := set $derived "FEATURE_ENABLE_KNOWLEDGE_SEARCH" "true" }}
 {{- end }}

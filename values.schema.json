@@ -266,6 +266,10 @@
 			"$ref": "#/$defs/microfrontend",
 			"description": "Project Members microfrontend"
 		},
+		"mfeDashboard": {
+			"$ref": "#/$defs/microfrontend",
+			"description": "Project Dashboard microfrontend"
+		},
 		"mfeTokens": {
 			"$ref": "#/$defs/microfrontend",
 			"description": "Tokens microfrontend"
@@ -273,6 +277,10 @@
 		"mfeLocales": {
 			"$ref": "#/$defs/microfrontend",
 			"description": "Localization (Locales) microfrontend"
+		},
+		"mfeVersions": {
+			"$ref": "#/$defs/microfrontend",
+			"description": "Versions microfrontend (Version Control)"
 		},
 		"proactiveFollowup": {
 			"type": "object",
