@@ -17,18 +17,12 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
-    metadata:
-      labels:
-        owner-team: gold
     spec:
       backoffLimit: {{ .backoffLimit }}
       parallelism: {{ .parallelism }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: gold
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}

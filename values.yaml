@@ -433,7 +433,7 @@ managementUi:
           - 0.0.0.0/0
         ipStrategy:
           depth: 0
-  image: cognigy.azurecr.io/management-ui:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/management-ui:release-0f67bcd540-1794317565
   replicaCount: 1
   resources:
     limits:
@@ -442,9 +442,6 @@ managementUi:
     requests:
       memory: "10Mi"
       cpu: "10m"
-  ## Configure NODE_OPTIONS (map or string). Empty by default: the small memory limit leaves
-  ## too little headroom for a percentage-based heap cap like max-old-space-size-percentage.
-  nodeOptions: {}
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -1494,13 +1491,9 @@ service:
     annotations: {}
   mfeProjectMembers:
     annotations: {}
-  mfeDashboard:
-    annotations: {}
   mfeTokens:
     annotations: {}
   mfeLocales:
-    annotations: {}
-  mfeVersions:
     annotations: {}
 
 cognigyEnv:
@@ -2230,9 +2223,6 @@ cognigyEnv:
 
   # Enable Webchat background notifications. This will allow the webchat to send notifications to the browser when the tab is not active.
   FEATURE_ENABLE_WEBCHAT_BACKGROUND_NOTIFICATIONS: "true"
-
-  # Enable Webchat Inactivity Detection
-  FEATURE_ENABLE_WEBCHAT_INACTIVITY_DETECTION: "true"
 
   ### service-trainer env variables ###
   # connection details for the database
@@ -3122,7 +3112,7 @@ rabbitmqOperator:
 
 ### Cognigy.AI components ###
 serviceAi:
-  image: cognigy.azurecr.io/service-ai:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-ai:release-0f67bcd540-1794317565
   replicaCount: 6
   resources:
     requests:
@@ -3245,7 +3235,7 @@ serviceAi:
   # Optional: Service Account name to use for this deployment
   serviceAccountName: ""
 serviceAlexaManagement:
-  image: cognigy.azurecr.io/service-alexa-management:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-alexa-management:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3254,8 +3244,6 @@ serviceAlexaManagement:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3264,7 +3252,7 @@ serviceAlexaManagement:
   tolerations: []
   priorityClassName: ""
 serviceAnalyticsCollector:
-  image: cognigy.azurecr.io/service-analytics-collector:release-c1b518f-1794492876
+  image: cognigy.azurecr.io/service-analytics-collector:release-b76e323-1793267397
   replicaCount: 3
   resources:
     requests:
@@ -3282,32 +3270,8 @@ serviceAnalyticsCollector:
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  ## Default-deny NetworkPolicy (FedRAMP SC-7). Anything else the collector calls must go in
-  ## extraEgress: the OTel collector and Sentry when enabled, external MongoDB/Redis/RabbitMQ
-  ## (e.g. Atlas, Azure Cache on 6380, RabbitMQ TLS on 5671), or NodeLocal DNSCache.
-  ## An extra rule without from/to allows all peers.
-  networkPolicy:
-    enabled: false
-    ## Set true when the namespace is enrolled in Istio ambient (HBONE 15008 + probe source).
-    istioAmbient: false
-    ## Where Prometheus runs (not podMonitors.namespace, which only holds the PodMonitor).
-    ## Used when podMonitors.enabled is true.
-    prometheus:
-      namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector: {}
-    ## The API server's own endpoint CIDRs and port, not the `kubernetes` Service's:
-    ## `kubectl get endpointslice -l kubernetes.io/service-name=kubernetes`.
-    ## Required when enabled. Re-check after control-plane upgrades, the addresses can change.
-    kubeApiCIDRs: []
-    kubeApiPort: 443
-    ## Empty skips the MongoDB rule (use extraEgress for an external MongoDB).
-    mongodbNamespace: mongodb
-    extraIngress: []
-    extraEgress: []
 serviceAnalyticsConversations:
-  image: cognigy.azurecr.io/service-analytics-conversations:release-e4ac1ba-1794995391
+  image: cognigy.azurecr.io/service-analytics-conversations:release-3243271-1793273593
   replicaCount: 3
   resources:
     requests:
@@ -3326,7 +3290,7 @@ serviceAnalyticsConversations:
   tolerations: []
   priorityClassName: ""
 serviceAnalyticsOdata:
-  image: cognigy.azurecr.io/service-analytics-odata:release-6b9b9dd-1794995474
+  image: cognigy.azurecr.io/service-analytics-odata:release-f8bd92a-1793033476
   replicaCount: 3
   resources:
     requests:
@@ -3335,8 +3299,6 @@ serviceAnalyticsOdata:
     limits:
       cpu: "0.5"
       memory: 450M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3368,7 +3330,7 @@ serviceAnalyticsOdata:
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
 serviceAnalyticsReporter:
-  image: cognigy.azurecr.io/service-analytics-reporter:release-48f8dfe-1794995457
+  image: cognigy.azurecr.io/service-analytics-reporter:release-80ce537-1793267389
   replicaCount: 3
   resources:
     requests:
@@ -3377,8 +3339,6 @@ serviceAnalyticsReporter:
     limits:
       cpu: "0.5"
       memory: 750M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3387,7 +3347,7 @@ serviceAnalyticsReporter:
   tolerations: []
   priorityClassName: ""
 serviceApi:
-  image: cognigy.azurecr.io/service-api:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-api:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3396,8 +3356,6 @@ serviceApi:
     limits:
       cpu: "0.4"
       memory: 700M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   ## Startup window is periodSeconds * failureThreshold (60s by default).
   ## Raise failureThreshold on slower CPUs or with a lower CPU limit.
   startupProbe:
@@ -3466,8 +3424,6 @@ serviceApi:
       limits:
         cpu: "0.4"
         memory: 700M
-    nodeOptions:
-      max-old-space-size-percentage: 75
     extraVolumes: []
     extraVolumeMounts: []
     extraEnvVars: []
@@ -3480,7 +3436,7 @@ serviceApi:
     serviceAccountName: ""
 
 serviceAppSessionManager:
-  image: cognigy.azurecr.io/service-app-session-manager:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-app-session-manager:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3489,8 +3445,6 @@ serviceAppSessionManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3519,7 +3473,7 @@ serviceAppSessionManager:
 
 serviceCollaboration:
   enabled: true
-  image: cognigy.azurecr.io/service-collaboration:release-af58d01-1794226539
+  image: cognigy.azurecr.io/service-collaboration:release-14c235f-1792883887
   replicaCount: 3
   resources:
     requests:
@@ -3528,8 +3482,6 @@ serviceCollaboration:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3540,7 +3492,7 @@ serviceCollaboration:
 
 serviceToolkit:
   enabled: false
-  image: cognigy.azurecr.io/service-toolkit:release-245954c-1793971010
+  image: cognigy.azurecr.io/service-toolkit:release-02ed5a5-1793269042
   replicaCount: 1
   resources:
     requests:
@@ -3563,7 +3515,7 @@ serviceToolkit:
 #
 serviceSentinel:
   enabled: true
-  image: cognigy.azurecr.io/service-sentinel:release-b2f62d6-1793970994
+  image: cognigy.azurecr.io/service-sentinel:release-105831d-1793269373
   replicaCount: 3
   ingress:
     paths:
@@ -3589,8 +3541,6 @@ serviceSentinel:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3610,7 +3560,7 @@ serviceSentinel:
 #
 serviceTesting:
   enabled: true
-  image: cognigy.azurecr.io/service-testing:release-37cdf2d-1794385951
+  image: cognigy.azurecr.io/service-testing:release-22c0556-1794224996
   replicaCount: 3
   resources:
     requests:
@@ -3619,8 +3569,6 @@ serviceTesting:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   featureEvalProfilesEnabled: false
   extraEnvVars: []
   securityContext: {}
@@ -3686,7 +3634,7 @@ serviceTesting:
     priorityClassName: ""
 
 serviceCustomModules:
-  image: cognigy.azurecr.io/service-custom-modules:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-custom-modules:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3695,8 +3643,6 @@ serviceCustomModules:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3705,7 +3651,7 @@ serviceCustomModules:
   tolerations: []
   priorityClassName: ""
 serviceEndpoint:
-  image: cognigy.azurecr.io/service-endpoint:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-endpoint:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3714,8 +3660,6 @@ serviceEndpoint:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3743,7 +3687,7 @@ serviceEndpoint:
   priorityClassName: ""
 serviceEndpointVgNightly:
   enabled: false
-  image: cognigy.azurecr.io/service-endpoint:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-endpoint:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3752,8 +3696,6 @@ serviceEndpointVgNightly:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3762,7 +3704,7 @@ serviceEndpointVgNightly:
   tolerations: []
   priorityClassName: ""
 serviceFunctionExecution:
-  image: cognigy.azurecr.io/service-function-execution:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-function-execution:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3771,8 +3713,6 @@ serviceFunctionExecution:
     limits:
       cpu: "2"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3793,7 +3733,7 @@ serviceFunctionExecution:
             averageUtilization: 70
     behavior: {}
 serviceFunctionScheduler:
-  image: cognigy.azurecr.io/service-function-scheduler:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-function-scheduler:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3802,8 +3742,6 @@ serviceFunctionScheduler:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3824,7 +3762,7 @@ serviceFunctionScheduler:
             averageUtilization: 70
     behavior: {}
 serviceHandover:
-  image: cognigy.azurecr.io/service-handover:release-c530063-1794587644
+  image: cognigy.azurecr.io/service-handover:release-a6e9429-1793268351
   replicaCount: 3
   resources:
     requests:
@@ -3833,8 +3771,6 @@ serviceHandover:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   serviceAccountName: ""
   securityContext: {}
@@ -3843,9 +3779,6 @@ serviceHandover:
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  shutdown:
-    preStopSleepSeconds: 10
-    drainTimeoutSeconds: 20
 serviceHandoverInactivity:
   enabled: true
   image: cognigy.azurecr.io/service-handover-inactivity:release-779cbeb-1792149712
@@ -3857,8 +3790,6 @@ serviceHandoverInactivity:
     limits:
       cpu: "0.4"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -3879,7 +3810,7 @@ serviceHandoverInactivity:
             averageUtilization: 70
     behavior: {}
 serviceHttp:
-  image: cognigy.azurecr.io/service-http:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-http:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -3888,26 +3819,7 @@ serviceHttp:
     limits:
       cpu: "0.1"
       memory: 75M
-  nodeOptions:
-    max-old-space-size-percentage: 75
-  ## HTTP Request nodes verify TLS certificates unless "Allow Insecure SSL" is on. To trust a private CA for every request
-  ## (on-prem), mount a PEM bundle and point NODE_EXTRA_CA_CERTS at it, here and in
-  ## serviceAi (which can send the request itself). Per-node: the node's CA Certificate field.
-  ## e.g.:
-  ## extraVolumes:
-  ##   - name: private-ca
-  ##     secret:
-  ##       secretName: private-ca-bundle
-  ## extraVolumeMounts:
-  ##   - name: private-ca
-  ##     mountPath: /etc/ssl/private-ca
-  ##     readOnly: true
-  ## extraEnvVars:
-  ##   - name: NODE_EXTRA_CA_CERTS
-  ##     value: /etc/ssl/private-ca/ca.crt
   extraEnvVars: []
-  extraVolumes: []
-  extraVolumeMounts: []
   securityContext: {}
   affinity: {}
   topologySpreadConstraints: []
@@ -3927,7 +3839,7 @@ serviceHttp:
             averageUtilization: 70
     behavior: {}
 serviceInsightsApi:
-  image: cognigy.azurecr.io/service-insights-api:release-bc4cd51-1795426264
+  image: cognigy.azurecr.io/service-insights-api:release-586f1df-1793369521
   replicaCount: 3
   serviceAccountName: "service-insights-api"
   resources:
@@ -3937,8 +3849,6 @@ serviceInsightsApi:
     limits:
       cpu: "0.4"
       memory: 400M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
@@ -3971,11 +3881,6 @@ serviceInsightsApi:
   ## This flag is under active development — enabling it may not yet behave correctly in every scenario.
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
-  ## Put the insights API behind the auth-gateway forward-auth middleware. Takes effect only when
-  ## serviceApi.serviceAuthGateway.enabled and ingress.enabled are true and ingress.ingresController is traefik.
-  ## Also sets FEATURE_INSIGHTS_API_AUTH_GATEWAY in cognigy-env; setting that key in cognigyEnv fails the render.
-  authGateway:
-    enabled: false
   conversationAnalyzer:
     enabled: true
     # ServiceAccount for the analyzer CronJob and Jobs. It has no Role: the jobs do not call the
@@ -4063,7 +3968,7 @@ serviceInsightsApi:
       priorityClassName: ""
 serviceInsightsResources:
   enabled: false
-  image: cognigy.azurecr.io/service-insights-resources:release-625aabf-1794995493
+  image: cognigy.azurecr.io/service-insights-resources:release-f8644ce-1793274930
   replicaCount: 3
   resources:
     requests:
@@ -4072,8 +3977,6 @@ serviceInsightsResources:
     limits:
       cpu: "0.3"
       memory: 200M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
@@ -4090,7 +3993,7 @@ serviceInsightsResources:
   useReadReplica: false
 serviceInsightsForwarder:
   enabled: false
-  image: cognigy.azurecr.io/service-insights-forwarder:release-002ec7a-1794817865
+  image: cognigy.azurecr.io/service-insights-forwarder:release-d3912e4-1793274923
   serviceAccountName: ""
   replicaCount: 3
   resources:
@@ -4151,7 +4054,7 @@ serviceInsightsForwarder:
     cxOneGoalTrackingEnabled: false
     cxOneGoalDefinitionEnabled: false
 serviceCollector:
-  image: cognigy.azurecr.io/service-collector:release-e5efdac-1794492854
+  image: cognigy.azurecr.io/service-collector:release-0c0c7f6-1793273586
   replicaCount: 3
   resources:
     requests:
@@ -4195,7 +4098,7 @@ serviceCollector:
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
 serviceInsightsUi:
-  image: cognigy.azurecr.io/service-insights-ui:release-b0eea4b-1794566793
+  image: cognigy.azurecr.io/service-insights-ui:release-9ebee6b-1794216132
   replicaCount: 3
   resources:
     requests:
@@ -4204,8 +4107,6 @@ serviceInsightsUi:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
@@ -4216,7 +4117,7 @@ serviceInsightsUi:
   tolerations: []
   priorityClassName: ""
 serviceLogs:
-  image: cognigy.azurecr.io/service-logs:release-18afb08-1794359945
+  image: cognigy.azurecr.io/service-logs:release-3e47c60-1793090029
   replicaCount: 3
   resources:
     requests:
@@ -4236,7 +4137,7 @@ serviceLogs:
   priorityClassName: ""
 serviceUsage:
   enabled: false
-  image: cognigy.azurecr.io/service-usage:release-1cf8980-1794997205
+  image: cognigy.azurecr.io/service-usage:release-04077db-1793033476
   replicaCount: 1
   resources:
     requests:
@@ -4245,8 +4146,6 @@ serviceUsage:
     limits:
       cpu: "0.4"
       memory: 400M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   rabbitmq:
     tokenUsageExchange: token-usage-exchange
     tokenUsageQueue: token-usage-queue
@@ -4321,7 +4220,7 @@ serviceNlpMatcher:
   tolerations: []
   priorityClassName: ""
 serviceNlpNer:
-  image: cognigy.azurecr.io/service-nlp-ner:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-nlp-ner:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4330,8 +4229,6 @@ serviceNlpNer:
     limits:
       cpu: "1.0"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4369,7 +4266,7 @@ serviceParser:
   tolerations: []
   priorityClassName: ""
 servicePlaybookExecution:
-  image: cognigy.azurecr.io/service-playbook-execution:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-playbook-execution:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4389,7 +4286,7 @@ servicePlaybookExecution:
   tolerations: []
   priorityClassName: ""
 serviceProfiles:
-  image: cognigy.azurecr.io/service-profiles:release-2eb11c6-1794808479
+  image: cognigy.azurecr.io/service-profiles:release-0efd84a-1793274936
   replicaCount: 3
   # Temporary workaround for CGY-38909: keep disabled to route profiles API requests through service-api.
   # Set to true after cleanup to restore the dedicated service-profiles ingress.
@@ -4425,7 +4322,7 @@ serviceProfiles:
             averageUtilization: 70
     behavior: {}
 serviceResources:
-  image: cognigy.azurecr.io/service-resources:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-resources:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4434,8 +4331,6 @@ serviceResources:
     limits:
       cpu: "1"
       memory: 1Gi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4445,7 +4340,7 @@ serviceResources:
   priorityClassName: ""
   serviceAccountName: ""
 serviceRuntimeFileManager:
-  image: cognigy.azurecr.io/service-runtime-file-manager:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-runtime-file-manager:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4454,8 +4349,6 @@ serviceRuntimeFileManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4494,7 +4387,7 @@ serviceRuntimeFileManager:
             averageUtilization: 70
     behavior: {}
 serviceSecurity:
-  image: cognigy.azurecr.io/service-security:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-security:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4503,8 +4396,6 @@ serviceSecurity:
     limits:
       cpu: "0.4"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   extraVolumes: []
   extraVolumeMounts: []
@@ -4596,7 +4487,7 @@ serviceSecurity:
     priorityClassName: ""
 
 serviceSessionStateManager:
-  image: cognigy.azurecr.io/service-session-state-manager:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-session-state-manager:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4605,8 +4496,6 @@ serviceSessionStateManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4627,7 +4516,7 @@ serviceSessionStateManager:
             averageUtilization: 70
     behavior: {}
 serviceStaticFiles:
-  image: cognigy.azurecr.io/service-static-files:release-2db2b5652c-1794561074
+  image: cognigy.azurecr.io/service-static-files:release-a612902057-1792748281
   replicaCount: 3
   resources:
     requests:
@@ -4662,7 +4551,7 @@ serviceStaticFiles:
   tolerations: []
   priorityClassName: ""
 serviceTaskManager:
-  image: cognigy.azurecr.io/service-task-manager:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-task-manager:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4671,8 +4560,6 @@ serviceTaskManager:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4681,7 +4568,7 @@ serviceTaskManager:
   tolerations: []
   priorityClassName: ""
 serviceTrainer:
-  image: cognigy.azurecr.io/service-trainer:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-trainer:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4690,8 +4577,6 @@ serviceTrainer:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4700,7 +4585,7 @@ serviceTrainer:
   tolerations: []
   priorityClassName: ""
 serviceUi:
-  image: cognigy.azurecr.io/service-ui:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-ui:release-d9df7c4d71-1795520163
   replicaCount: 3
   ## Old and new versions must not serve one browser at the same time: each pod only has its own
   ## build's hashed assets, so mixing them breaks the page (same rule as `microfrontends`).
@@ -4730,8 +4615,6 @@ serviceUi:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars:
@@ -4762,7 +4645,7 @@ serviceUi:
   tolerations: []
   priorityClassName: ""
 serviceWebchat:
-  image: cognigy.azurecr.io/service-webchat:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-webchat:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4771,8 +4654,6 @@ serviceWebchat:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -4827,7 +4708,7 @@ microfrontends:
     #   sameSite: lax
 mfeSimulator:
   enabled: false
-  image: cognigy.azurecr.io/mfe-simulator:release-3b4b596f78-1795163580
+  image: cognigy.azurecr.io/mfe-simulator:release-5d21dfedad-1793914433
   replicaCount: 3
   resources:
     requests:
@@ -4863,7 +4744,7 @@ mfeSimulator:
   ## Spread and PDB default on when this MFE is HPA-managed (hpa.enabled + hpa.services.<mfe>.enabled).
 mfeInteractionPanel:
   enabled: false
-  image: cognigy.azurecr.io/mfe-interaction-panel:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/mfe-interaction-panel:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -4898,7 +4779,7 @@ mfeInteractionPanel:
   priorityClassName: ""
 mfeSidebar:
   enabled: false
-  image: cognigy.azurecr.io/mfe-sidebar:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-sidebar:release-5d21dfedad-1793914433
   replicaCount: 3
   resources:
     requests:
@@ -4933,7 +4814,7 @@ mfeSidebar:
   priorityClassName: ""
 mfeGlobalToolbar:
   enabled: false
-  image: cognigy.azurecr.io/mfe-global-toolbar:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-global-toolbar:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -4968,7 +4849,7 @@ mfeGlobalToolbar:
   priorityClassName: ""
 mfeKnowledgeStore:
   enabled: false
-  image: cognigy.azurecr.io/mfe-knowledge-store:release-3b4b596f78-1795163580
+  image: cognigy.azurecr.io/mfe-knowledge-store:release-fb3b4fcfe0-1794244025
   replicaCount: 3
   resources:
     requests:
@@ -5003,7 +4884,7 @@ mfeKnowledgeStore:
   priorityClassName: ""
 mfeExample:
   enabled: false
-  image: cognigy.azurecr.io/mfe-example:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-example:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5038,7 +4919,7 @@ mfeExample:
   priorityClassName: ""
 mfeEndpoints:
   enabled: false
-  image: cognigy.azurecr.io/mfe-endpoints:release-2ed8b57865-1795027661
+  image: cognigy.azurecr.io/mfe-endpoints:release-d9df7c4d71-1795520163
   replicaCount: 3
   resources:
     requests:
@@ -5073,7 +4954,7 @@ mfeEndpoints:
   priorityClassName: ""
 mfeProjectSettings:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-settings:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/mfe-project-settings:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -5108,7 +4989,7 @@ mfeProjectSettings:
   priorityClassName: ""
 mfeToolkit:
   enabled: false
-  image: cognigy.azurecr.io/mfe-toolkit:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-toolkit:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5143,7 +5024,7 @@ mfeToolkit:
   priorityClassName: ""
 mfeContactProfiles:
   enabled: false
-  image: cognigy.azurecr.io/mfe-contact-profiles:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-contact-profiles:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5178,7 +5059,7 @@ mfeContactProfiles:
   priorityClassName: ""
 mfeConnections:
   enabled: false
-  image: cognigy.azurecr.io/mfe-connections:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-connections:release-5d21dfedad-1793914433
   replicaCount: 3
   resources:
     requests:
@@ -5213,7 +5094,7 @@ mfeConnections:
   priorityClassName: ""
 mfePackaging:
   enabled: false
-  image: cognigy.azurecr.io/mfe-packaging:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/mfe-packaging:release-0f67bcd540-1794317565
   replicaCount: 3
   resources:
     requests:
@@ -5248,7 +5129,7 @@ mfePackaging:
   priorityClassName: ""
 mfeProjectResources:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-resources:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/mfe-project-resources:release-d9df7c4d71-1795520163
   replicaCount: 3
   resources:
     requests:
@@ -5283,7 +5164,7 @@ mfeProjectResources:
   priorityClassName: ""
 mfeSnapshots:
   enabled: false
-  image: cognigy.azurecr.io/mfe-snapshots:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-snapshots:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5318,7 +5199,7 @@ mfeSnapshots:
   priorityClassName: ""
 mfeLoginPage:
   enabled: false
-  image: cognigy.azurecr.io/mfe-login-page:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-login-page:release-5da7c595d9-1793782090
   replicaCount: 3
   resources:
     requests:
@@ -5353,7 +5234,7 @@ mfeLoginPage:
   priorityClassName: ""
 mfeNluConnectors:
   enabled: false
-  image: cognigy.azurecr.io/mfe-nlu-connectors:release-236dde6b80-1794589469
+  image: cognigy.azurecr.io/mfe-nlu-connectors:release-fb3b4fcfe0-1794244025
   replicaCount: 3
   resources:
     requests:
@@ -5388,7 +5269,7 @@ mfeNluConnectors:
   priorityClassName: ""
 mfeLexicons:
   enabled: false
-  image: cognigy.azurecr.io/mfe-lexicons:release-236dde6b80-1794589469
+  image: cognigy.azurecr.io/mfe-lexicons:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5423,7 +5304,7 @@ mfeLexicons:
   priorityClassName: ""
 mfeGoals:
   enabled: false
-  image: cognigy.azurecr.io/mfe-goals:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-goals:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5458,7 +5339,7 @@ mfeGoals:
   priorityClassName: ""
 mfeIntentTrainer:
   enabled: false
-  image: cognigy.azurecr.io/mfe-intent-trainer:release-236dde6b80-1794589469
+  image: cognigy.azurecr.io/mfe-intent-trainer:release-2d091eb5f1-1793612343
   replicaCount: 3
   resources:
     requests:
@@ -5493,7 +5374,7 @@ mfeIntentTrainer:
   priorityClassName: ""
 mfeProjectOverview:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-overview:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-project-overview:release-f908be293b-1793611136
   replicaCount: 3
   resources:
     requests:
@@ -5528,7 +5409,7 @@ mfeProjectOverview:
   priorityClassName: ""
 mfeLogs:
   enabled: false
-  image: cognigy.azurecr.io/mfe-logs:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-logs:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5563,7 +5444,7 @@ mfeLogs:
   priorityClassName: ""
 mfePlaybooks:
   enabled: false
-  image: cognigy.azurecr.io/mfe-playbooks:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-playbooks:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5598,7 +5479,7 @@ mfePlaybooks:
   priorityClassName: ""
 mfeFunctions:
   enabled: false
-  image: cognigy.azurecr.io/mfe-functions:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-functions:release-d32b7e2b1c-1793610133
   replicaCount: 3
   resources:
     requests:
@@ -5633,7 +5514,7 @@ mfeFunctions:
   priorityClassName: ""
 mfeProjectMembers:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-members:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-project-members:release-5d21dfedad-1793914433
   replicaCount: 3
   resources:
     requests:
@@ -5661,41 +5542,6 @@ mfeProjectMembers:
       labelSelector:
         matchLabels:
           app: mfe-project-members
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeDashboard:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-dashboard:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-dashboard
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-dashboard
       matchLabelKeys:
         - pod-template-hash
   nodeSelector: {}
@@ -5703,7 +5549,7 @@ mfeDashboard:
   priorityClassName: ""
 mfeTokens:
   enabled: false
-  image: cognigy.azurecr.io/mfe-tokens:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-tokens:release-e4a9fe8a13-1794503694
   replicaCount: 3
   resources:
     requests:
@@ -5738,7 +5584,7 @@ mfeTokens:
   priorityClassName: ""
 mfeLocales:
   enabled: false
-  image: cognigy.azurecr.io/mfe-locales:release-c26ebcdc94-1794586345
+  image: cognigy.azurecr.io/mfe-locales:release-e4a9fe8a13-1794503694
   replicaCount: 3
   resources:
     requests:
@@ -5766,41 +5612,6 @@ mfeLocales:
       labelSelector:
         matchLabels:
           app: mfe-locales
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeVersions:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-versions:release-4c1c1e4ae9-1794586841
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-versions
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-versions
       matchLabelKeys:
         - pod-template-hash
   nodeSelector: {}
@@ -5808,7 +5619,7 @@ mfeVersions:
   priorityClassName: ""
 serviceNlpEmbeddingEn:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-en:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-en:release-9fd93c6adb-1793610105
   replicaCount: 2
   resources:
     requests:
@@ -5825,7 +5636,7 @@ serviceNlpEmbeddingEn:
   priorityClassName: ""
 serviceNlpEmbeddingXx:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-xx:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-xx:release-9fd93c6adb-1793610105
   replicaCount: 2
   resources:
     requests:
@@ -5842,7 +5653,7 @@ serviceNlpEmbeddingXx:
   priorityClassName: ""
 serviceNlpEmbeddingGe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-ge:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-ge:release-9fd93c6adb-1793610105
   replicaCount: 2
   resources:
     requests:
@@ -6142,7 +5953,7 @@ serviceNlpClassifierTrainXx:
   tolerations: []
   priorityClassName: ""
 serviceSearchOrchestrator:
-  image: cognigy.azurecr.io/service-search-orchestrator:release-7eb07f4-1794561868
+  image: cognigy.azurecr.io/service-search-orchestrator:release-949f25b-1793610112
   replicaCount: 3
   resources:
     requests:
@@ -6163,7 +5974,7 @@ serviceSearchOrchestrator:
 serviceCxoneAwsGateway:
   enabled: false
   ownerTeam: zinc
-  image: cognigy.azurecr.io/service-cxone-aws-gateway:release-ad2acdd-1793982020
+  image: cognigy.azurecr.io/service-cxone-aws-gateway:release-4591c2a-1793033475
   replicaCount: 1
   internalApiIngress:
     enabled: false
@@ -6183,8 +5994,6 @@ serviceCxoneAwsGateway:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -6195,7 +6004,7 @@ serviceCxoneAwsGateway:
   serviceAccountName: ""
 
 agentAssistBackend:
-  image: cognigy.azurecr.io/agent-assist-backend:main-0469269-1793262543
+  image: cognigy.azurecr.io/agent-assist-backend:main-3d6042e-1792559700
   replicaCount: 3
   resources:
     limits:
@@ -6204,8 +6013,6 @@ agentAssistBackend:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -6232,7 +6039,7 @@ agentAssistBackend:
   tolerations: []
   priorityClassName: ""
 agentAssistFrontend:
-  image: cognigy.azurecr.io/agent-assist-frontend:main-473751b-1793369751
+  image: cognigy.azurecr.io/agent-assist-frontend:main-505ef68-1792659173
   replicaCount: 3
   resources:
     limits:
@@ -6241,8 +6048,6 @@ agentAssistFrontend:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -6278,8 +6083,6 @@ agentAssistGenesysNotificationsForwarder:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
@@ -6304,7 +6107,7 @@ migration:
 ### Configuration for Kubernetes jobs that sync data between mongodb and the vector database ###
 jobSyncKnowledgeData:
   enabled: false
-  image: cognigy.azurecr.io/job-sync-knowledge-data:release-5dcc934-1794561465
+  image: cognigy.azurecr.io/job-sync-knowledge-data:release-7e24896-1793369515
   resources:
     requests:
       cpu: "0.3"
@@ -6332,7 +6135,7 @@ jobSyncKnowledgeData:
   priorityClassName: ""
 
 taskProcessKnowledgeSourceFile:
-  image: cognigy.azurecr.io/task-process-knowledge-source-file:release-b27009a-1794561842
+  image: cognigy.azurecr.io/task-process-knowledge-source-file:release-1006a16-1793369503
   resources:
     requests:
       cpu: "0.1"
@@ -6340,8 +6143,7 @@ taskProcessKnowledgeSourceFile:
     limits:
       cpu: "0.3"
       memory: 1000M
-  nodeOptions:
-    max-old-space-size-percentage: 75
+  nodeOptions: "--max-old-space-size=2048"
   activeDeadlineSeconds: 900 # 15 minutes
   ttlSecondsAfterFinished: 900 # 15 minutes
   extraEnvVars: []
@@ -6353,7 +6155,7 @@ taskProcessKnowledgeSourceFile:
   tolerations: []
   priorityClassName: ""
 taskProcessKnowledgeSourceUrl:
-  image: cognigy.azurecr.io/task-process-knowledge-source-url:release-756f338-1794561486
+  image: cognigy.azurecr.io/task-process-knowledge-source-url:release-63807b3-1793369510
   resources:
     requests:
       cpu: "0.1"
@@ -6372,7 +6174,7 @@ taskProcessKnowledgeSourceUrl:
   tolerations: []
   priorityClassName: ""
 taskIngestKnowledgeChunks:
-  image: cognigy.azurecr.io/task-ingest-knowledge-chunks:release-4d51002-1794361186
+  image: cognigy.azurecr.io/task-ingest-knowledge-chunks:release-e9e46ff-1793091954
   resources:
     requests:
       cpu: "0.1"
@@ -6391,7 +6193,7 @@ taskIngestKnowledgeChunks:
   tolerations: []
   priorityClassName: ""
 taskRunKnowledgeExtension:
-  image: cognigy.azurecr.io/task-run-knowledge-extension:release-0081a67-1793899658
+  image: cognigy.azurecr.io/task-run-knowledge-extension:release-f9cdd57-1793034742
   resources:
     requests:
       cpu: "0.1"
@@ -6415,7 +6217,7 @@ taskRunKnowledgeExtension:
     concurrencyPolicy: Forbid
 
 taskCreatePackageNfs:
-  image: cognigy.azurecr.io/service-resources:release-b0bbf07979-1795189865
+  image: cognigy.azurecr.io/service-resources:release-0f67bcd540-1794317565
   resources:
     requests:
       cpu: "1"
@@ -6493,7 +6295,7 @@ inPlatformLlm:
       configSetPoolRef: sonnet-4-6-askai-pool
       orgWhitelist: [] # set to "*" per environment
       internal: true
-      displayName: "Claude Sonnet 5.5 (Included by NiCE Cognigy)"
+      displayName: "AI Assist (Included by NiCE Cognigy)"
       description: "This model is only available for AI Assist and cannot be used for
         production within the included price"
       useCases: [ "askAi" ]
@@ -6524,7 +6326,7 @@ jobSyncInPlatformLlms:
   restartPolicy: Never
 
 cronNfsCleanup:
-  image: cognigy.azurecr.io/cron-nfs-cleanup:release-425d9bf-1793970709
+  image: cognigy.azurecr.io/cron-nfs-cleanup:release-4011703-1793033475
   resources:
     requests:
       cpu: "0.1"
@@ -6554,7 +6356,7 @@ cronNfsCleanup:
   priorityClassName: ""
 
 cronNfsCleanupTranscripts:
-  image: cognigy.azurecr.io/cron-nfs-cleanup-transcripts:release-0043ee9-1794299159
+  image: cognigy.azurecr.io/cron-nfs-cleanup-transcripts:release-5e6d42c-1792684627
   resources:
     requests:
       cpu: "0.1"
@@ -8194,28 +7996,6 @@ hpa:
       behavior:
         scaleDown:
           stabilizationWindowSeconds: 900
-    mfeDashboard:
-      name: mfe-dashboard
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
     mfeTokens:
       name: mfe-tokens
       enabled: false
@@ -8240,28 +8020,6 @@ hpa:
           stabilizationWindowSeconds: 900
     mfeLocales:
       name: mfe-locales
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeVersions:
-      name: mfe-versions
       enabled: false
       keda:
         enabled: true
@@ -8653,12 +8411,6 @@ pdb:
       minAvailable: ""
       maxUnavailable: "66%"
       unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeDashboard:
-      enabled: false
-      name: mfe-dashboard
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
     mfeTokens:
       enabled: false
       name: mfe-tokens
@@ -8668,12 +8420,6 @@ pdb:
     mfeLocales:
       enabled: false
       name: mfe-locales
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeVersions:
-      enabled: false
-      name: mfe-versions
       minAvailable: ""
       maxUnavailable: "66%"
       unhealthyPodEvictionPolicy: AlwaysAllow
@@ -9563,7 +9309,7 @@ insights:
   ## Cleanup/Expiration jobs for Insights (NodeJS image)
   jobDataCleanup:
     enabled: true
-    image: "cognigy.azurecr.io/insights-cleanup-jobs:release-c04be24-1794498083"
+    image: "cognigy.azurecr.io/insights-cleanup-jobs:release-518de68-1793033476"
     schedule: "*/15 * * * *"
     concurrencyPolicy: Forbid
     successfulJobsHistoryLimit: 3

@@ -10,13 +10,7 @@ metadata:
     {{- else }}
     traefik.ingress.kubernetes.io/router.entrypoints: web
     {{- end }}
-    {{- if include "cognigy-ai.insights.api.authGateway.enabled" $ }}
     {{- if .Values.ingress.serviceInsightsApi.ipWhiteListMiddleware.enabled }}
-    traefik.ingress.kubernetes.io/router.middlewares: "{{ $.Release.Namespace }}-ipwhitelistserviceinsightsapi@kubernetescrd,{{ $.Release.Namespace }}-auth-gateway-forward-auth@kubernetescrd"
-    {{- else }}
-    traefik.ingress.kubernetes.io/router.middlewares: "{{ $.Release.Namespace }}-auth-gateway-forward-auth@kubernetescrd"
-    {{- end }}
-    {{- else if .Values.ingress.serviceInsightsApi.ipWhiteListMiddleware.enabled }}
     traefik.ingress.kubernetes.io/router.middlewares: {{ $.Release.Namespace }}-ipwhitelistserviceinsightsapi@kubernetescrd
     {{- end }}
 spec:
