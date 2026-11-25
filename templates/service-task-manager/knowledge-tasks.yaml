@@ -27,6 +27,9 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -85,9 +88,9 @@ data:
                       name: {{ $azureDocumentIntelligence_secret }}
                       key: azureDocumentIntelligence-endpoint-url
                 {{- end }}
-                {{- if .nodeOptions }}
-                - name: NODE_OPTIONS
-                  value: {{ .nodeOptions | quote }}
+                # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
+                {{- with .nodeOptions }}
+                {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 16 }}
                 {{- end }}
                 {{- if .extraEnvVars }}
                 {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 16 }}
@@ -133,6 +136,9 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -218,6 +224,9 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -329,6 +338,9 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -451,6 +463,9 @@ data:
       startingDeadlineSeconds: {{ .cronJobSyncKnowledgeData.startingDeadlineSeconds | default 1800 }}
       suspend: _SUSPEND_
       jobTemplate:
+        metadata:
+          labels:
+            owner-team: carbon
         {{- include "service-task-manager.runKnowledgeExtensionJobTemplate" $ | nindent 8 }}
     {{- end }}
 {{- end }}

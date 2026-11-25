@@ -18,12 +18,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: zinc
     spec:
       parallelism: 1
       backoffLimit: {{ .backoffLimit }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: zinc
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}

@@ -15,7 +15,7 @@
 {{- $serviceName := "service-ai" }}
 {{- with .Values.serviceAi }}
 ---
-{{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "existingServiceAccount" .serviceAccountName "ownerTeam" "aluminium" "context" $) }}
+{{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "existingServiceAccount" .serviceAccountName "ownerTeam" "alloy" "context" $) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -23,7 +23,7 @@ metadata:
   name: {{ $serviceName }}
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: aluminium
+    owner-team: alloy
   annotations:
     "cognigy.com/source-code": "git@github.com:Cognigy/cognigy.git"
     "cognigy.com/source-path": "services/{{$serviceName}}"
@@ -167,7 +167,7 @@ spec:
               value: {{ $.Values.migrateFS.enabled | quote }}
             - name: FEATURE_DEPRECATE_OLD_NFS
               value: {{ $.Values.migrateFS.finished | quote }}
-            # Setting nodeOptions before extraEnvVars to allow overrides from extraEnvVars
+            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
             {{- with .nodeOptions }}
             {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
             {{- end }}

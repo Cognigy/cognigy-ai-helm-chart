@@ -21,6 +21,7 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
+        owner-team: gold
         app: conversation-analyzer
         job-type: bulk-analysis
         projectId: _PROJECT_ID_
@@ -172,6 +173,7 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
+        owner-team: gold
         app: conversation-analyzer
         job-type: promote-suggested-topic
         projectId: _PROJECT_ID_

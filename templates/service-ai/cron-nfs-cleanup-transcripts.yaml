@@ -6,7 +6,7 @@ metadata:
   name: cron-nfs-cleanup-transcripts
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: aluminium
+    owner-team: alloy
   annotations:
     "cognigy.com/source-code": "git@github.com:Cognigy/cron-nfs-cleanup-transcripts.git"
 spec:
@@ -15,12 +15,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: alloy
     spec:
       backoffLimit: {{ .backoffLimit }}
       parallelism: {{ .parallelism }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: alloy
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
