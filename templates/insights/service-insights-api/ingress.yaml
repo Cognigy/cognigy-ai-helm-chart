@@ -1,4 +1,29 @@
-{{- if and .Values.ingress.enabled (not .Values.ingress.gatewayApi.enabled) }}
+{{- if (.Values.ingress.serviceInsightsApi.tls.enabled) }}
+{{- if not (.Values.ingress.serviceInsightsApi.tls.existingSecret) }}
+{{- if and (.Values.ingress.serviceInsightsApi.tls.crt) (.Values.ingress.serviceInsightsApi.tls.key) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cognigy-service-insights-api-tls
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: gold
+type: kubernetes.io/tls
+data:
+  # your base64 encoded tls certificate
+  tls.crt: {{ .Values.ingress.serviceInsightsApi.tls.crt | b64enc | quote }}
+  # your base64 encoded private key
+  tls.key: {{ .Values.ingress.serviceInsightsApi.tls.key | b64enc | quote }}
+{{- else }}
+  {{ required "A valid value for .Values.ingress.serviceInsightsApi.tls is required!" .Values.ingress.serviceInsightsApi.tls.crt }}
+  {{ required "A valid value for .Values.ingress.serviceInsightsApi.tls is required!" .Values.ingress.serviceInsightsApi.tls.key }}
+  {{ required "A valid value for .Values.ingress.serviceInsightsApi.tls is required!" .Values.ingress.serviceInsightsApi.tls.existingSecret }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+---
+{{- if .Values.ingress.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -10,13 +35,7 @@ metadata:
     {{- else }}
     traefik.ingress.kubernetes.io/router.entrypoints: web
     {{- end }}
-    {{- if include "cognigy-ai.insights.api.authGateway.enabled" $ }}
     {{- if .Values.ingress.serviceInsightsApi.ipWhiteListMiddleware.enabled }}
-    traefik.ingress.kubernetes.io/router.middlewares: "{{ $.Release.Namespace }}-ipwhitelistserviceinsightsapi@kubernetescrd,{{ $.Release.Namespace }}-auth-gateway-forward-auth@kubernetescrd"
-    {{- else }}
-    traefik.ingress.kubernetes.io/router.middlewares: "{{ $.Release.Namespace }}-auth-gateway-forward-auth@kubernetescrd"
-    {{- end }}
-    {{- else if .Values.ingress.serviceInsightsApi.ipWhiteListMiddleware.enabled }}
     traefik.ingress.kubernetes.io/router.middlewares: {{ $.Release.Namespace }}-ipwhitelistserviceinsightsapi@kubernetescrd
     {{- end }}
 spec:

@@ -27,9 +27,6 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -54,7 +51,7 @@ data:
                 - configMapRef:
                     name: cognigy-env
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: JOB_ARGUMENTS
                   value: "_JOB_ARGUMENTS_"
                 - name: TRACING_ENABLED
@@ -88,9 +85,9 @@ data:
                       name: {{ $azureDocumentIntelligence_secret }}
                       key: azureDocumentIntelligence-endpoint-url
                 {{- end }}
-                # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
-                {{- with .nodeOptions }}
-                {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 16 }}
+                {{- if .nodeOptions }}
+                - name: NODE_OPTIONS
+                  value: {{ .nodeOptions | quote }}
                 {{- end }}
                 {{- if .extraEnvVars }}
                 {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 16 }}
@@ -136,9 +133,6 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -163,7 +157,7 @@ data:
                 - configMapRef:
                     name: cognigy-env
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: JOB_ARGUMENTS
                   value: "_JOB_ARGUMENTS_"
                 - name: TRACING_ENABLED
@@ -224,9 +218,6 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -251,7 +242,7 @@ data:
                 - configMapRef:
                     name: cognigy-env
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: JOB_ARGUMENTS
                   value: "_JOB_ARGUMENTS_"
                 - name: TRACING_ENABLED
@@ -338,9 +329,6 @@ data:
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -365,7 +353,7 @@ data:
                 - configMapRef:
                     name: cognigy-env
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: IMPORT_TASK_ARGUMENTS
                   value: "_JOB_ARGUMENTS_"
                 - name: TRACING_ENABLED
@@ -463,9 +451,6 @@ data:
       startingDeadlineSeconds: {{ .cronJobSyncKnowledgeData.startingDeadlineSeconds | default 1800 }}
       suspend: _SUSPEND_
       jobTemplate:
-        metadata:
-          labels:
-            owner-team: carbon
         {{- include "service-task-manager.runKnowledgeExtensionJobTemplate" $ | nindent 8 }}
     {{- end }}
 {{- end }}

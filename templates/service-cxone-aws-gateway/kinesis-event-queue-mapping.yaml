@@ -6,7 +6,7 @@ metadata:
   name: cxone-integration-kinesis-event-queue-mapping
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: {{ $.Values.serviceCxoneAwsGateway.ownerTeam }}
+    owner-team: boron
 data:
   event-mapping.json: |
     {

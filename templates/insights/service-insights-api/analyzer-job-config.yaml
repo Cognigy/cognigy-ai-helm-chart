@@ -21,7 +21,6 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
-        owner-team: gold
         app: conversation-analyzer
         job-type: bulk-analysis
         projectId: _PROJECT_ID_
@@ -38,7 +37,7 @@ data:
             job-type: bulk-analysis
         spec:
           restartPolicy: {{ .restartPolicy | default "Never" }}
-          serviceAccountName: {{ $.Values.serviceInsightsApi.conversationAnalyzer.jobsServiceAccountName }}
+          serviceAccountName: {{ $.Values.serviceInsightsApi.serviceAccountName }}
           {{- if .securityContext }}
           securityContext: {{- include "common.tplvalues.render" (dict "value" .securityContext "context" $) | nindent 12 }}
           {{- end }}
@@ -60,7 +59,7 @@ data:
               command: ["node", "build/jobs/bulkAnalysis/index.js"]
               resources: {{- toYaml .resources | nindent 16 }}
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: JOB_ARGUMENTS
                   value: "_JOB_ARGUMENTS_"
                 {{- if and (include "cognigy-ai.insights.postgresql.enabled" $) ($.Values.insights.postgresql.usePartitionedTables) }}
@@ -173,7 +172,6 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
-        owner-team: gold
         app: conversation-analyzer
         job-type: promote-suggested-topic
         projectId: _PROJECT_ID_
@@ -190,7 +188,7 @@ data:
             job-type: promote-suggested-topic
         spec:
           restartPolicy: {{ .restartPolicy | default "Never" }}
-          serviceAccountName: {{ $.Values.serviceInsightsApi.conversationAnalyzer.jobsServiceAccountName }}
+          serviceAccountName: {{ $.Values.serviceInsightsApi.serviceAccountName }}
           {{- if .securityContext }}
           securityContext: {{- include "common.tplvalues.render" (dict "value" .securityContext "context" $) | nindent 12 }}
           {{- end }}
@@ -212,7 +210,7 @@ data:
               command: ["node", "build/jobs/promoteSuggestedTopic/index.js"]
               resources: {{- toYaml .resources | nindent 16 }}
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 - name: PROMOTE_TASK_ID
                   value: "_TASK_ID_"
                 - name: PROMOTE_PROJECT_ID

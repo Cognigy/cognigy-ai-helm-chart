@@ -47,17 +47,7 @@ mongodb:
   ## db-init generator image
   ##
   dbinit:
-    image: cognigybitnami.azurecr.io/mongodb:7.0.43-photon-5-r6
-    ## Registry for the db-init image only. Its registry part is replaced by this value, else by
-    ## global.imageRegistry, else kept as written (same key and order as the service-agents subchart),
-    ## e.g. to keep pulling from cognigybitnami.azurecr.io while global.imageRegistry points to another registry.
-    registry: ""
-    ## Additional imagePullSecrets for the db-init Job, appended to the ones from imageCredentials,
-    ## e.g. a secret with credentials for the registry above. Secret names or {name: ...} entries.
-    ## Example:
-    ## imagePullSecrets:
-    ##   - cognigybitnami-registry-token
-    imagePullSecrets: []
+    image: cognigy.azurecr.io/mongodb:7.0.15-debian-12-r2
     helmHook:
       deletePolicy: "before-hook-creation,hook-succeeded"
     securityContext: {}
@@ -433,7 +423,7 @@ managementUi:
           - 0.0.0.0/0
         ipStrategy:
           depth: 0
-  image: cognigy.azurecr.io/management-ui:release-4397256337-1795539317
+  image: cognigy.azurecr.io/management-ui:release-591fa062a5-1793189563
   replicaCount: 1
   resources:
     limits:
@@ -442,13 +432,9 @@ managementUi:
     requests:
       memory: "10Mi"
       cpu: "10m"
-  ## Configure NODE_OPTIONS (map or string). Empty by default: the small memory limit leaves
-  ## too little headroom for a percentage-based heap cap like max-old-space-size-percentage.
-  nodeOptions: {}
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -760,55 +746,6 @@ commonSecrets:
     ## NOTE: When it's set the previous parameter "commonSecrets.cognigySecureFormsApiKey.token" is ignored.
     ##
     existingSecret: ""
-  ## AES-256 key that encrypts connection field values (API keys, OAuth secrets, credentials) at
-  ## rest. Read by service-ai, service-api, service-endpoint, service-resources and service-security.
-  ## Must be exactly 32 bytes (characters); it is used directly as the key, not hex/base64 decoded.
-  ##
-  ## WARNING: existing connections are encrypted with the key currently in use. Set this to that
-  ## same value first. Setting a new value makes every stored connection field undecryptable until
-  ## the data has been re-encrypted.
-  ##
-  cognigyConnectionFieldsEncryptionKey:
-    ## Define the value of the encryption key. Leave empty and set existingSecret to use a sealed
-    ## secret. When both are empty, no Secret is created and the services receive no env var.
-    ##
-    token: ""
-    ## Optionally provide the name of an existing secret containing the encryption key. The secret must
-    ## contain the key "key" that contains the 32-byte value of the encryption key.
-    ##
-    ## NOTE: When it's set the previous parameter "commonSecrets.cognigyConnectionFieldsEncryptionKey.token" is ignored.
-    ##
-    existingSecret: ""
-  ## Rotation keys for the connection encryption key (yearly rotation, CSA-108657). One Secret per
-  ## cluster with one entry per key: the entry name is the key ID (e.g. "frm1-2027"), the value is
-  ## base64 of 32 random bytes. Managed by the rotate-connection-key skill in the fleet repos; the
-  ## original key above stays the "legacy" key until a rotation retires it.
-  ##
-  ## The Secret is always mounted as a folder in service-resources and service-security (optional:
-  ## it may not exist yet) and re-read while they run, so adding or removing a key restarts nothing
-  ## (no checksum annotation, no subPath).
-  ##
-  connectionKeys:
-    ## Name of the Secret holding the rotation keys. Empty means "cognigy-connection-keys".
-    ##
-    existingSecret: ""
-  ## AES-256 key that encrypts Snapshot exports. Package exports are not encrypted. Read by service-resources.
-  ## Must be exactly 32 bytes (characters); it is used directly as the key, not hex/base64 decoded.
-  ##
-  ## WARNING: existing snapshots are encrypted with the key currently in use. Set this to that same
-  ## value first. A new value makes every existing snapshot impossible to restore.
-  ##
-  cognigySnapshotPackageEncryptionKey:
-    ## Define the value of the encryption key. Leave empty and set existingSecret to use a sealed
-    ## secret. When both are empty, no Secret is created and the service receives no env var.
-    ##
-    token: ""
-    ## Optionally provide the name of an existing secret containing the encryption key. The secret must
-    ## contain the key "key" that contains the 32-byte value of the encryption key.
-    ##
-    ## NOTE: When it's set the previous parameter "commonSecrets.cognigySnapshotPackageEncryptionKey.token" is ignored.
-    ##
-    existingSecret: ""
   cognigyOauthClientSecret:
     ## Define the value of the Oauth Client Secret. Defaults to a random 64 character alphanumeric string
     ##
@@ -869,9 +806,7 @@ commonSecrets:
     ##
     existingSecret: ""
   billingConsoleApiKey:
-    ## Optional. Define the value of the Billing Console API key. When left unset (and no
-    ## existingSecret is given), service-usage runs with Billing Console lookups disabled
-    ## and falls back to its configured default prices.
+    ## Define the value of the Billing Console API key.
     ##
     token: ""
     ## Optionally provide the name of an existing secret containing the Billing Console API key. The secret must contain
@@ -960,23 +895,6 @@ commonSecrets:
     ##
     existingSecret: ""
 
-## Connection-key rotation settings (CSA-108657), read by service-resources and service-security
-## from the "cognigy-connection-key-settings" ConfigMap, mounted as a folder and watched. Kept out
-## of cognigyEnv on purpose: a cognigyEnv change restarts every workload that checksums it, and a
-## rotation step must restart nothing. Empty means "not set": the services then use
-## CONNECTION_ACTIVE_KEY_ID / CONNECTION_REENCRYPTION_MODE from cognigyEnv, as before.
-## Managed by the rotate-connection-key skill in the fleet repos.
-##
-connectionKeyRotation:
-  ## Key ID new values are written with, e.g. "frm1-2027" (a key in commonSecrets.connectionKeys).
-  ## "legacy" switches back to commonSecrets.cognigyConnectionFieldsEncryptionKey.
-  ##
-  activeKeyId: ""
-  ## What the background re-encryption passes may do: off | count | migrate (default migrate;
-  ## they only ever rewrite values while a loaded rotation key is active).
-  ##
-  reencryptionMode: ""
-
 # NICE CX one Configurations.
 niceCXOne:
   enabled: false # True iff this is a CXOne-integrated environment
@@ -1021,8 +939,6 @@ cognigyAD:
 cognigyCommonPodAnnotations: {}
 
 billingConsole:
-  # Optional. Falls back to the prod Billing Console (https://billing.cognigy.ai/billing-console)
-  # when unset. Only override for non-prod environments.
   baseUrl: ""
   reportingDate: ""
   cacheTtl: "3600"
@@ -1074,28 +990,6 @@ llmGateway:
 # credentials via commonSecrets.cognigyPaiaOauth2Credentials (or an existingSecret).
 proactiveFollowup:
   enabled: false
-
-# Voice-to-voice (V2V) agents on Voice Gateway
-# V2V is switched by cognigyEnv.FEATURE_ENABLE_V2V: "true" on, "false" off, unset follows
-# FEATURE_ENABLE_C26_MASTER_WHITELIST. With V2V on only via C26 and a setting missing, service-endpoint
-# and service-api log an error and keep V2V off; with "true" they refuse to start.
-# The chart wires the settings as follows:
-#   - service-endpoint gets V2V_BRIDGE_API_KEY, V2V_CALLBACK_SECRET and V2V_FLOW_TOOL_SECRET, and
-#     service-api gets V2V_CALLBACK_SECRET, from the Secret below (Secret key = env var name). The refs
-#     are optional, so the pods start without the Secret. A name already set in
-#     serviceEndpoint.extraEnvVars / serviceApi.extraEnvVars is not rendered a second time.
-#   - cognigy-env gets V2V_CALLBACK_BASE_URL (the service-api URL, as BACKEND_BASE_URL_WITH_PROTOCOL, when
-#     ingress.serviceApi.host or customServiceUrl is set) and,
-#     when cognigyEnv.COGNIGY_VOICE_GATEWAY_APP_BASE_URL_WITH_PROTOCOL is set, V2V_BRIDGE_URL
-#     (<that URL>/bridge). Setting either key in cognigyEnv overrides the derived value.
-v2v:
-  secretRefs:
-    ## Set to false to render none of the V2V secretKeyRef env vars
-    enabled: true
-  ## Name of the Secret (in the release namespace) holding the keys V2V_BRIDGE_API_KEY,
-  ## V2V_CALLBACK_SECRET and V2V_FLOW_TOOL_SECRET. The chart does not create it.
-  ## Defaults to "cognigy-v2v-secrets" when empty.
-  existingSecret: ""
 
 ## LLM Gateway subchart values.
 llmGatewayApp:
@@ -1162,11 +1056,6 @@ tls:
 ingress:
   enabled: true
   ingresController: traefik
-  # Serve all Ingresses of this chart through per-subdomain Gateways and HTTPRoutes (templates/gateway/)
-  # instead. Requires traefik.providers.kubernetesGateway. The service-logs IngressRoute and subchart
-  # Ingresses are not affected.
-  gatewayApi:
-    enabled: false
   serviceAnalyticsOdata:
     host: ""
     ## When defined, services will communicate using this URL instead of the host defined in the previous parameter.
@@ -1490,18 +1379,6 @@ service:
     annotations: {}
   mfePlaybooks:
     annotations: {}
-  mfeFunctions:
-    annotations: {}
-  mfeProjectMembers:
-    annotations: {}
-  mfeDashboard:
-    annotations: {}
-  mfeTokens:
-    annotations: {}
-  mfeLocales:
-    annotations: {}
-  mfeVersions:
-    annotations: {}
 
 cognigyEnv:
   NODE_ENV: production
@@ -1611,16 +1488,6 @@ cognigyEnv:
 
   # Disable the MS Teams Transfer node in the Voice section
   FEATURE_DISABLE_MS_TEAMS_TRANSFER_NODE: "true"
-
-  # Hash algorithm used to derive the endpoint-ai-exchange routing key (SC-13).
-  # Supported values: "sha1" (default when unset), "sha256".
-  # The exchange is consistent-hash, so every publisher in a cluster MUST use the same value.
-  # Set once at provisioning (before any traffic) and do not change it afterwards.
-  # Leave unset in existing clusters.
-  # NOTE: this reaches the services of this chart only. The Go handover service (handover subchart)
-  # reads its own ConfigMap, so it needs the same value under `handover.handover.extraEnvVars`
-  # (see the `handover:` section below).
-  # AI_EXCHANGE_ROUTING_HASH_ALGORITHM: "sha256"
 
   # Enable ElevenLabs STT vendor
   FEATURE_ENABLE_ELEVENLABS_STT_VENDOR: "true"
@@ -1932,7 +1799,6 @@ cognigyEnv:
   # Comma-separated list of OrgIDs for which VoiceGateway WebApp access has to be enabled. Use * to enable for all OrgIDs
   # VG_WEBAPP_ACCESS_WHITELIST:
   # The below URLs need to be set if the VoiceGateway WebApp is enabled and the value should be from VoiceGateway Cluster
-  # COGNIGY_VOICE_GATEWAY_APP_BASE_URL_WITH_PROTOCOL also derives V2V_BRIDGE_URL (see the v2v values).
   # COGNIGY_VOICE_GATEWAY_APP_BASE_URL_WITH_PROTOCOL:
   # COGNIGY_VOICE_GATEWAY_WEB_BASE_URL_WITH_PROTOCOL:
 
@@ -2090,7 +1956,6 @@ cognigyEnv:
   # e.g. "https://subdomain.domain.tld:1234"
   # FRONTEND_BASE_URL_WITH_PROTOCOL:
   # BACKEND_BASE_URL_WITH_PROTOCOL:
-  # VG_RESOURCES_API_BASE_URL_WITH_PROTOCOL: (defaults to <service-api ingress>/vg/resources, no trailing /v1)
   # INSIGHTS_BACKEND_BASE_URL_WITH_PROTOCOL:
   # ENDPOINT_BASE_URL_WITH_PROTOCOL:
   # RUNTIME_FILE_MANAGER_BASE_URL_WITH_PROTOCOL
@@ -2226,13 +2091,6 @@ cognigyEnv:
 
   # URL to Microsoft Flow for Error Alerting
   # HSMWALERTURL:
-
-
-  # Enable Webchat background notifications. This will allow the webchat to send notifications to the browser when the tab is not active.
-  FEATURE_ENABLE_WEBCHAT_BACKGROUND_NOTIFICATIONS: "true"
-
-  # Enable Webchat Inactivity Detection
-  FEATURE_ENABLE_WEBCHAT_INACTIVITY_DETECTION: "true"
 
   ### service-trainer env variables ###
   # connection details for the database
@@ -2624,14 +2482,6 @@ cognigyEnv:
   # The amount of seconds a query is cached in Redis
   # ODATA_CACHE_TIME_IN_SECONDS:
 
-  # Comma-separated origins allowed to call the OData API from a browser, e.g.
-  # "https://example.com, https://*.example.com". Wildcards match a single label.
-  # Unset reflects any requesting origin, which is the behaviour every cluster has
-  # today; FedRAMP clusters set this explicitly to restrict cross-origin browser
-  # access. Non-browser callers (BI tools, scripts, server-side integrations) are
-  # unaffected either way, since CORS is enforced only by browsers.
-  # INSIGHTS_ODATA_CORS_WHITELIST:
-
   ### service-insights-api env variables ###
   # INSIGHTS_JWT_SECRET:
   # INSIGHTS_API_CORS_WHITELIST:
@@ -2707,8 +2557,10 @@ cognigyEnv:
   # TRANSCRIPT_LOGS_CLEANUP_BATCH_DELAY_IN_MS:
 
   ### CSP HEADER DIRECTIVES ###
-  # The service-ui Content-Security-Policy is always enforced. HEADERS_CSP_DISABLED and
-  # HEADERS_CSP_REPORT_ONLY were removed from service-ui (CSA-96855) and have no effect.
+  # Disable CSP response header
+  # HEADERS_CSP_DISABLED:
+  # Enable CSP reportOnly mode
+  # HEADERS_CSP_REPORT_ONLY:
   # CSP single directives customization
   # "default-src" - string - the value is appended to the existing string. Example: "*.example.com data: https:"
   # HEADERS_CSP_DIRECTIVES_DEFAULT_SRC:
@@ -2724,54 +2576,12 @@ cognigyEnv:
   # HEADERS_CSP_DIRECTIVES_FONT_SRC:
   # "object-src" - string - it overrides the helmet default value
   # HEADERS_CSP_DIRECTIVES_OBJECT_SRC:
-  # "style-src" - string - it overrides the helmet default value. When HEADERS_CSP_STYLE_SRC_STRICT
-  # is "true", the value is appended to the strict style policy instead, and any 'unsafe-inline'
-  # in it is dropped. With "report-only", the enforced (legacy) policy still uses it as a
-  # replacement for style-src; only the report-only header appends it.
+  # "style-src" - string - it overrides the helmet default value
   # HEADERS_CSP_DIRECTIVES_STYLE_SRC:
   # "form-action" - string - it overrides the helmet default value
   # HEADERS_CSP_DIRECTIVES_FORM_ACTION:
   # "frame-ancestors" - string - it overrides the helmet default value
   # HEADERS_CSP_DIRECTIVES_FRAME_ANCESTORS:
-
-  ### Strict style CSP (CGY-37013, spec CGY-2821) ###
-  # Removes 'unsafe-inline' for style elements from the service-ui CSP. Values:
-  #   unset (default) - the legacy policy: style-src permits 'unsafe-inline'. Nothing changes.
-  #   "report-only"   - the legacy policy stays enforced. service-ui also sends the strict policy in a
-  #                     Content-Security-Policy-Report-Only header. The browser blocks nothing and logs
-  #                     each violation in the console. Use it for the pre-enforce sweep.
-  #   "true"          - the strict policy is enforced:
-  #                       style-src-elem 'nonce-<per-request>' 'self' <frontend> <static files>
-  #                       style-src-attr 'unsafe-inline'  (inline style="..." in customer messages)
-  #                       style-src      same as style-src-elem (fallback for older browsers)
-  #                     Browsers without style-src-attr (Firefox < 108, Safari < 15.4) use the
-  #                     fallback and so also block inline style="..." attributes.
-  # Any other value works as unset.
-  # With "true" and with "report-only", the Zendesk Classic help widget is not loaded (it needs
-  # 'unsafe-inline'). The Help button opens the Webchat v3 support chat, or the support site
-  # when that chat is unavailable.
-  # Pendo: when PENDO_KEY is set, the EU Pendo stylesheet hosts and Cognigy's legacy subscription
-  # bucket (pendo-eu-static-5641769971220480.storage.googleapis.com, Cognigy/cognigy#15922) are
-  # allowed automatically. Do not add them to HEADERS_CSP_DIRECTIVES_STYLE_SRC. Only a different
-  # Pendo subscription on its own legacy pendo-eu-static-<id>.storage.googleapis.com bucket needs
-  # that host there, and only with "true" (see the style-src note above).
-  #
-  # Runbook:
-  # - Enable per environment: set the value under cognigyEnv in that environment's values override
-  #   and run helm upgrade. The checksum/cognigy-env annotation restarts the service-ui pods.
-  # - Check the header: curl -sI https://<frontend host>/ | grep -i content-security-policy
-  #   With "true", style-src-elem has a nonce and no 'unsafe-inline'. With "report-only", the
-  #   Content-Security-Policy header is unchanged and a second Content-Security-Policy-Report-Only
-  #   header has the strict directives.
-  # - Sweep (staging, "report-only"): there is no reporting endpoint, so violations are in the
-  #   browser console only. Do the checks on the surface list in CGY-37013. Fix each violation
-  #   before you set "true".
-  # - Enforce: set "true" in staging first, then in production, one environment at a time.
-  #   Do not enforce before the CGY-41984 fixes are deployed, including the microfrontends from
-  #   other repositories (copilot, platform-agent, ai-agents-v2).
-  # - Rollback: unset the value (or set "report-only") and run helm upgrade. When the pods
-  #   restart, the legacy style-src returns.
-  # HEADERS_CSP_STYLE_SRC_STRICT:
 
   ## CXone Env Vars ##
   # Comma-separated list of OrgIDs for which the CXone flow nodes are to be enabled. Use "*" to enable for all OrgIDs
@@ -2844,18 +2654,10 @@ commonConfigs:
   #         disabled: []
   #       forceRemigrate: false
   #
-  ## Cognigy Functions org allowlist. Read by service-api, service-function-scheduler
-  ## and service-ui. Without this key, Functions stays enabled for every organisation.
-  ## Once "organisations.enabled" is set, only the listed organisations (and all their projects)
-  ## can use Functions: the sidebar entry, the Trigger Function nodes and the /v2.0/functions API.
-  ## Scheduling is also rejected for every other organisation, and each rejection is counted in
-  ## cognigy_function_scheduler_rollout_rejected_count. Only "enabled" is evaluated; "percentage"
-  ## and "disabled" are ignored. Use a YAML list of quoted organisation ids (an unquoted id made
-  ## of digits is read as a number and never matches), and ["*"] to enable every organisation.
-  ## No restart is needed: adding the key or editing it takes effect within about 60s after
-  ## Kubernetes syncs the ConfigMap. An invalid file doesn't stop the services from starting; they
-  ## keep Functions enabled for every organisation and log the error. To roll back, set
-  ## enabled: ["*"] instead of removing the key (a removed key keeps the last allowlist until restart).
+  ## Cognigy Functions org allowlist (service-api, service-function-scheduler, service-ui).
+  ## Without this key, every organisation can use Functions. With it, only the listed organisations can.
+  ## Quote the ids. Changes apply within about 60s, no restart. To roll back, set enabled: ["*"]
+  ## (don't remove the key, it keeps the last allowlist until restart).
   #   cognigy-functions.yaml: |
   #     organisations:
   #       enabled:
@@ -3122,7 +2924,7 @@ rabbitmqOperator:
 
 ### Cognigy.AI components ###
 serviceAi:
-  image: cognigy.azurecr.io/service-ai:release-8c7cf18a50-1795626767
+  image: cognigy.azurecr.io/service-ai:release-591fa062a5-1793189563
   replicaCount: 6
   resources:
     requests:
@@ -3175,21 +2977,6 @@ serviceAi:
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity
   ##
   affinity: {}
-  ## Optionally specify topology spread constraints for pod assignment
-  ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
-  ## Example:
-  ## topologySpreadConstraints:
-  ##   - maxSkew: 1
-  ##     topologyKey: topology.kubernetes.io/zone
-  ##     nodeTaintsPolicy: Honor
-  ##     whenUnsatisfiable: ScheduleAnyway
-  ##     labelSelector:
-  ##       matchLabels:
-  ##         app: service-ai
-  ##     matchLabelKeys:
-  ##       - pod-template-hash
-  ##
-  topologySpreadConstraints: []
   ## Optionally specify node labels for pod assignment
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
   ##
@@ -3245,7 +3032,7 @@ serviceAi:
   # Optional: Service Account name to use for this deployment
   serviceAccountName: ""
 serviceAlexaManagement:
-  image: cognigy.azurecr.io/service-alexa-management:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-alexa-management:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3254,17 +3041,14 @@ serviceAlexaManagement:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceAnalyticsCollector:
-  image: cognigy.azurecr.io/service-analytics-collector:release-c1b518f-1794492876
+  image: cognigy.azurecr.io/service-analytics-collector:release-cdf96c6-1793189597
   replicaCount: 3
   resources:
     requests:
@@ -3278,36 +3062,11 @@ serviceAnalyticsCollector:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  ## Default-deny NetworkPolicy (FedRAMP SC-7). Anything else the collector calls must go in
-  ## extraEgress: the OTel collector and Sentry when enabled, external MongoDB/Redis/RabbitMQ
-  ## (e.g. Atlas, Azure Cache on 6380, RabbitMQ TLS on 5671), or NodeLocal DNSCache.
-  ## An extra rule without from/to allows all peers.
-  networkPolicy:
-    enabled: false
-    ## Set true when the namespace is enrolled in Istio ambient (HBONE 15008 + probe source).
-    istioAmbient: false
-    ## Where Prometheus runs (not podMonitors.namespace, which only holds the PodMonitor).
-    ## Used when podMonitors.enabled is true.
-    prometheus:
-      namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: monitoring
-      podSelector: {}
-    ## The API server's own endpoint CIDRs and port, not the `kubernetes` Service's:
-    ## `kubectl get endpointslice -l kubernetes.io/service-name=kubernetes`.
-    ## Required when enabled. Re-check after control-plane upgrades, the addresses can change.
-    kubeApiCIDRs: []
-    kubeApiPort: 443
-    ## Empty skips the MongoDB rule (use extraEgress for an external MongoDB).
-    mongodbNamespace: mongodb
-    extraIngress: []
-    extraEgress: []
 serviceAnalyticsConversations:
-  image: cognigy.azurecr.io/service-analytics-conversations:release-e4ac1ba-1794995391
+  image: cognigy.azurecr.io/service-analytics-conversations:release-960c3a6-1793189602
   replicaCount: 3
   resources:
     requests:
@@ -3321,12 +3080,11 @@ serviceAnalyticsConversations:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceAnalyticsOdata:
-  image: cognigy.azurecr.io/service-analytics-odata:release-6b9b9dd-1794995474
+  image: cognigy.azurecr.io/service-analytics-odata:release-599b5eb-1793189341
   replicaCount: 3
   resources:
     requests:
@@ -3335,30 +3093,9 @@ serviceAnalyticsOdata:
     limits:
       cpu: "0.5"
       memory: 450M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-analytics-odata
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-analytics-odata
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3368,7 +3105,7 @@ serviceAnalyticsOdata:
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
 serviceAnalyticsReporter:
-  image: cognigy.azurecr.io/service-analytics-reporter:release-48f8dfe-1794995457
+  image: cognigy.azurecr.io/service-analytics-reporter:release-61907a2-1793189607
   replicaCount: 3
   resources:
     requests:
@@ -3377,17 +3114,14 @@ serviceAnalyticsReporter:
     limits:
       cpu: "0.5"
       memory: 750M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceApi:
-  image: cognigy.azurecr.io/service-api:release-76767d567f-1796305644
+  image: cognigy.azurecr.io/service-api:release-3071fc7449-1796315711
   replicaCount: 3
   resources:
     requests:
@@ -3396,43 +3130,11 @@ serviceApi:
     limits:
       cpu: "0.4"
       memory: 700M
-  nodeOptions:
-    max-old-space-size-percentage: 75
-  ## Startup window is periodSeconds * failureThreshold (60s by default).
-  ## Raise failureThreshold on slower CPUs or with a lower CPU limit.
-  startupProbe:
-    timeoutSeconds: 1
-    periodSeconds: 10
-    failureThreshold: 6
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-api
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-api
-      matchLabelKeys:
-        - pod-template-hash
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 25%
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3466,21 +3168,18 @@ serviceApi:
       limits:
         cpu: "0.4"
         memory: 700M
-    nodeOptions:
-      max-old-space-size-percentage: 75
     extraVolumes: []
     extraVolumeMounts: []
     extraEnvVars: []
     securityContext: {}
     affinity: {}
-    topologySpreadConstraints: []
     nodeSelector: {}
     tolerations: []
     priorityClassName: ""
     serviceAccountName: ""
 
 serviceAppSessionManager:
-  image: cognigy.azurecr.io/service-app-session-manager:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-app-session-manager:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3489,37 +3188,16 @@ serviceAppSessionManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-app-session-manager
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-app-session-manager
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 
 serviceCollaboration:
   enabled: true
-  image: cognigy.azurecr.io/service-collaboration:release-af58d01-1794226539
+  image: cognigy.azurecr.io/service-collaboration:release-a7a51d2-1790240929
   replicaCount: 3
   resources:
     requests:
@@ -3528,19 +3206,16 @@ serviceCollaboration:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 
 serviceToolkit:
   enabled: false
-  image: cognigy.azurecr.io/service-toolkit:release-245954c-1793971010
+  image: cognigy.azurecr.io/service-toolkit:release-8b16807-1790154390
   replicaCount: 1
   resources:
     requests:
@@ -3552,7 +3227,6 @@ serviceToolkit:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3563,7 +3237,7 @@ serviceToolkit:
 #
 serviceSentinel:
   enabled: true
-  image: cognigy.azurecr.io/service-sentinel:release-b2f62d6-1793970994
+  image: cognigy.azurecr.io/service-sentinel:release-dcc7969-1793189313
   replicaCount: 3
   ingress:
     paths:
@@ -3589,12 +3263,9 @@ serviceSentinel:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3610,7 +3281,7 @@ serviceSentinel:
 #
 serviceTesting:
   enabled: true
-  image: cognigy.azurecr.io/service-testing:release-37cdf2d-1794385951
+  image: cognigy.azurecr.io/service-testing:release-4c02773-1793191128
   replicaCount: 3
   resources:
     requests:
@@ -3619,13 +3290,10 @@ serviceTesting:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   featureEvalProfilesEnabled: false
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3686,7 +3354,7 @@ serviceTesting:
     priorityClassName: ""
 
 serviceCustomModules:
-  image: cognigy.azurecr.io/service-custom-modules:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-custom-modules:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3695,17 +3363,14 @@ serviceCustomModules:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceEndpoint:
-  image: cognigy.azurecr.io/service-endpoint:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-endpoint:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3714,36 +3379,15 @@ serviceEndpoint:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-endpoint
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-endpoint
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceEndpointVgNightly:
   enabled: false
-  image: cognigy.azurecr.io/service-endpoint:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-endpoint:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3752,17 +3396,14 @@ serviceEndpointVgNightly:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceFunctionExecution:
-  image: cognigy.azurecr.io/service-function-execution:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-function-execution:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3771,12 +3412,9 @@ serviceFunctionExecution:
     limits:
       cpu: "2"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3793,7 +3431,7 @@ serviceFunctionExecution:
             averageUtilization: 70
     behavior: {}
 serviceFunctionScheduler:
-  image: cognigy.azurecr.io/service-function-scheduler:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-function-scheduler:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3802,12 +3440,9 @@ serviceFunctionScheduler:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3824,7 +3459,7 @@ serviceFunctionScheduler:
             averageUtilization: 70
     behavior: {}
 serviceHandover:
-  image: cognigy.azurecr.io/service-handover:release-c530063-1794587644
+  image: cognigy.azurecr.io/service-handover:release-3d3ca56-1793189647
   replicaCount: 3
   resources:
     requests:
@@ -3833,22 +3468,16 @@ serviceHandover:
     limits:
       cpu: "0.3"
       memory: 300M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   serviceAccountName: ""
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  shutdown:
-    preStopSleepSeconds: 10
-    drainTimeoutSeconds: 20
 serviceHandoverInactivity:
   enabled: true
-  image: cognigy.azurecr.io/service-handover-inactivity:release-779cbeb-1792149712
+  image: cognigy.azurecr.io/service-handover-inactivity:release-900fcee-1793189659
   replicaCount: 3
   resources:
     requests:
@@ -3857,12 +3486,9 @@ serviceHandoverInactivity:
     limits:
       cpu: "0.4"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3879,7 +3505,7 @@ serviceHandoverInactivity:
             averageUtilization: 70
     behavior: {}
 serviceHttp:
-  image: cognigy.azurecr.io/service-http:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-http:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -3888,29 +3514,9 @@ serviceHttp:
     limits:
       cpu: "0.1"
       memory: 75M
-  nodeOptions:
-    max-old-space-size-percentage: 75
-  ## HTTP Request nodes verify TLS certificates unless "Allow Insecure SSL" is on. To trust a private CA for every request
-  ## (on-prem), mount a PEM bundle and point NODE_EXTRA_CA_CERTS at it, here and in
-  ## serviceAi (which can send the request itself). Per-node: the node's CA Certificate field.
-  ## e.g.:
-  ## extraVolumes:
-  ##   - name: private-ca
-  ##     secret:
-  ##       secretName: private-ca-bundle
-  ## extraVolumeMounts:
-  ##   - name: private-ca
-  ##     mountPath: /etc/ssl/private-ca
-  ##     readOnly: true
-  ## extraEnvVars:
-  ##   - name: NODE_EXTRA_CA_CERTS
-  ##     value: /etc/ssl/private-ca/ca.crt
   extraEnvVars: []
-  extraVolumes: []
-  extraVolumeMounts: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3927,7 +3533,7 @@ serviceHttp:
             averageUtilization: 70
     behavior: {}
 serviceInsightsApi:
-  image: cognigy.azurecr.io/service-insights-api:release-bc4cd51-1795426264
+  image: cognigy.azurecr.io/service-insights-api:release-de9857f-1793189322
   replicaCount: 3
   serviceAccountName: "service-insights-api"
   resources:
@@ -3937,32 +3543,11 @@ serviceInsightsApi:
     limits:
       cpu: "0.4"
       memory: 400M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-insights-api
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-insights-api
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -3971,16 +3556,8 @@ serviceInsightsApi:
   ## This flag is under active development — enabling it may not yet behave correctly in every scenario.
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
-  ## Put the insights API behind the auth-gateway forward-auth middleware. Takes effect only when
-  ## serviceApi.serviceAuthGateway.enabled and ingress.enabled are true and ingress.ingresController is traefik.
-  ## Also sets FEATURE_INSIGHTS_API_AUTH_GATEWAY in cognigy-env; setting that key in cognigyEnv fails the render.
-  authGateway:
-    enabled: false
   conversationAnalyzer:
     enabled: true
-    # ServiceAccount for the analyzer CronJob and Jobs. It has no Role: the jobs do not call the
-    # Kubernetes API, and must not use serviceAccountName, which can spawn Jobs and restart the Deployment.
-    jobsServiceAccountName: "service-insights-api-analyzer-jobs"
     # LLM model reference ID used by the analyzer
     llmReferenceId: ""
     # TTL in days for analysis results before expiration
@@ -4063,7 +3640,7 @@ serviceInsightsApi:
       priorityClassName: ""
 serviceInsightsResources:
   enabled: false
-  image: cognigy.azurecr.io/service-insights-resources:release-625aabf-1794995493
+  image: cognigy.azurecr.io/service-insights-resources:release-1a29121-1793189585
   replicaCount: 3
   resources:
     requests:
@@ -4072,14 +3649,11 @@ serviceInsightsResources:
     limits:
       cpu: "0.3"
       memory: 200M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4090,7 +3664,7 @@ serviceInsightsResources:
   useReadReplica: false
 serviceInsightsForwarder:
   enabled: false
-  image: cognigy.azurecr.io/service-insights-forwarder:release-002ec7a-1794817865
+  image: cognigy.azurecr.io/service-insights-forwarder:release-5fa1c2e-1793189591
   serviceAccountName: ""
   replicaCount: 3
   resources:
@@ -4107,7 +3681,6 @@ serviceInsightsForwarder:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4151,7 +3724,7 @@ serviceInsightsForwarder:
     cxOneGoalTrackingEnabled: false
     cxOneGoalDefinitionEnabled: false
 serviceCollector:
-  image: cognigy.azurecr.io/service-collector:release-e5efdac-1794492854
+  image: cognigy.azurecr.io/service-collector:release-703e21d-1793189349
   replicaCount: 3
   resources:
     requests:
@@ -4167,25 +3740,6 @@ serviceCollector:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-collector
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-collector
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4195,7 +3749,7 @@ serviceCollector:
   ## Validate in a non-production environment first, and please report any issues you run into.
   useReadReplica: false
 serviceInsightsUi:
-  image: cognigy.azurecr.io/service-insights-ui:release-b0eea4b-1794566793
+  image: cognigy.azurecr.io/service-insights-ui:release-e9bee2e-1793189329
   replicaCount: 3
   resources:
     requests:
@@ -4204,19 +3758,16 @@ serviceInsightsUi:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceLogs:
-  image: cognigy.azurecr.io/service-logs:release-18afb08-1794359945
+  image: cognigy.azurecr.io/service-logs:release-3dc0afb-1793189356
   replicaCount: 3
   resources:
     requests:
@@ -4230,13 +3781,12 @@ serviceLogs:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceUsage:
   enabled: false
-  image: cognigy.azurecr.io/service-usage:release-1cf8980-1794997205
+  image: cognigy.azurecr.io/service-usage:release-19b31cd-1793189291
   replicaCount: 1
   resources:
     requests:
@@ -4245,16 +3795,9 @@ serviceUsage:
     limits:
       cpu: "0.4"
       memory: 400M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   rabbitmq:
     tokenUsageExchange: token-usage-exchange
     tokenUsageQueue: token-usage-queue
-    # InPlatformLLM conversation-based billing (CSA-102072). Exchange name must match
-    # service-security's own usage-counter-exchange constant (shared/broker/exchanges.ts).
-    usageCounterExchange: usage-counter-exchange
-    conversationCounterQueue: service-usage.conversation-counter
-    callCounterQueue: service-usage.call-counter
   metrics:
     enabled: "false"
     port: "8002"
@@ -4264,7 +3807,6 @@ serviceUsage:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4289,12 +3831,6 @@ serviceUsage:
     # deployment can never accidentally POST usage to the wrong (e.g. production)
     # server. Set the dev URL in non-prod overlays and the prod URL in prod.
     billingServerUrlWithProtocol: ""
-    # InPlatformLLM conversation-based billing (CSA-102072) — allowance/quota tunables for the
-    # inplatform-llm-report half of this combined job. Match service-usage's own code defaults;
-    # only need overriding if the business rules change.
-    inPlatformLlmInputTokenAllowancePerConversation: 50000
-    inPlatformLlmOutputTokenAllowancePerConversation: 5000
-    inPlatformLlmTestingMonthlyFreeQuota: 1000
     extraEnvVars: []
     extraVolumes: []
     extraVolumeMounts: []
@@ -4304,7 +3840,7 @@ serviceUsage:
     tolerations: []
     priorityClassName: ""
 serviceNlpMatcher:
-  image: cognigy.azurecr.io/service-nlp-matcher:release-c0a98ffe41-1792484150
+  image: cognigy.azurecr.io/service-nlp-matcher:release-bc3448c9a3-1787079367
   replicaCount: 3
   resources:
     requests:
@@ -4316,12 +3852,11 @@ serviceNlpMatcher:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpNer:
-  image: cognigy.azurecr.io/service-nlp-ner:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-nlp-ner:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4330,12 +3865,9 @@ serviceNlpNer:
     limits:
       cpu: "1.0"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4352,7 +3884,7 @@ serviceNlpNer:
             averageUtilization: 70
     behavior: {}
 serviceParser:
-  image: cognigy.azurecr.io/service-parser:release-67319733cf-1793369527
+  image: cognigy.azurecr.io/service-parser:release-bc3448c9a3-1787079367
   replicaCount: 3
   resources:
     requests:
@@ -4364,12 +3896,11 @@ serviceParser:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 servicePlaybookExecution:
-  image: cognigy.azurecr.io/service-playbook-execution:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-playbook-execution:release-7ce5798a68-1792071086
   replicaCount: 3
   resources:
     requests:
@@ -4384,12 +3915,11 @@ servicePlaybookExecution:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceProfiles:
-  image: cognigy.azurecr.io/service-profiles:release-2eb11c6-1794808479
+  image: cognigy.azurecr.io/service-profiles:release-a9e3e80-1793190576
   replicaCount: 3
   # Temporary workaround for CGY-38909: keep disabled to route profiles API requests through service-api.
   # Set to true after cleanup to restore the dedicated service-profiles ingress.
@@ -4408,7 +3938,6 @@ serviceProfiles:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4425,7 +3954,7 @@ serviceProfiles:
             averageUtilization: 70
     behavior: {}
 serviceResources:
-  image: cognigy.azurecr.io/service-resources:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-resources:release-ed4eb28f10-1793288429
   replicaCount: 3
   resources:
     requests:
@@ -4434,18 +3963,15 @@ serviceResources:
     limits:
       cpu: "1"
       memory: 1Gi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
   serviceAccountName: ""
 serviceRuntimeFileManager:
-  image: cognigy.azurecr.io/service-runtime-file-manager:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-runtime-file-manager:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4454,30 +3980,9 @@ serviceRuntimeFileManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-runtime-file-manager
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-runtime-file-manager
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4494,7 +3999,7 @@ serviceRuntimeFileManager:
             averageUtilization: 70
     behavior: {}
 serviceSecurity:
-  image: cognigy.azurecr.io/service-security:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-security:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4503,14 +4008,11 @@ serviceSecurity:
     limits:
       cpu: "0.4"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   extraVolumes: []
   extraVolumeMounts: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4596,7 +4098,7 @@ serviceSecurity:
     priorityClassName: ""
 
 serviceSessionStateManager:
-  image: cognigy.azurecr.io/service-session-state-manager:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-session-state-manager:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4605,12 +4107,9 @@ serviceSessionStateManager:
     limits:
       cpu: "0.4"
       memory: 500M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -4627,7 +4126,7 @@ serviceSessionStateManager:
             averageUtilization: 70
     behavior: {}
 serviceStaticFiles:
-  image: cognigy.azurecr.io/service-static-files:release-2db2b5652c-1794561074
+  image: cognigy.azurecr.io/service-static-files:release-20ab01c6ff-1791305188
   replicaCount: 3
   resources:
     requests:
@@ -4639,30 +4138,11 @@ serviceStaticFiles:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-static-files
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-static-files
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceTaskManager:
-  image: cognigy.azurecr.io/service-task-manager:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-task-manager:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4671,17 +4151,14 @@ serviceTaskManager:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceTrainer:
-  image: cognigy.azurecr.io/service-trainer:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-trainer:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4690,39 +4167,15 @@ serviceTrainer:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceUi:
-  image: cognigy.azurecr.io/service-ui:release-cd6e6915da-1795543060
+  image: cognigy.azurecr.io/service-ui:release-591fa062a5-1793189563
   replicaCount: 3
-  ## Old and new versions must not serve one browser at the same time: each pod only has its own
-  ## build's hashed assets, so mixing them breaks the page (same rule as `microfrontends`).
-  rollout:
-    ## Start every new pod before any old one goes, so versions mix for one switch-over.
-    maxSurge: 100%
-    maxUnavailable: 0
-    ## A new pod only takes traffic after it has been ready this long.
-    minReadySeconds: 10
-    ## A stopping pod keeps serving this long (preStop) while Traefik takes it out of rotation.
-    drainSeconds: 10
-  stickySessions:
-    ## Traefik keeps a browser on one pod (cookie), so index.html and its assets come from the
-    ## same version during a switch-over.
-    enabled: true
-    ## The routing cookie's attributes. It only names a backend pod and holds no user data.
-    ## secure: defaults to tls.enabled, so plain-HTTP installs get a cookie the browser sends back.
-    ##   Set it to true when HTTPS ends before Traefik (e.g. at a cloud load balancer).
-    ## sameSite: lax by default; none also needs secure: true, or browsers drop the cookie.
-    cookie: {}
-    #   secure: true
-    #   sameSite: lax
   resources:
     requests:
       cpu: "0.1"
@@ -4730,39 +4183,16 @@ serviceUi:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraVolumes: []
   extraVolumeMounts: []
-  extraEnvVars:
-    - name: FEATURE_ENABLE_LOGIN_PAGE_MFE
-      value: "true"
+  extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-ui
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-ui
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceWebchat:
-  image: cognigy.azurecr.io/service-webchat:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-webchat:release-591fa062a5-1793189563
   replicaCount: 3
   resources:
     requests:
@@ -4771,64 +4201,16 @@ serviceWebchat:
     limits:
       cpu: "0.3"
       memory: 150M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-webchat
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: service-webchat
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-## Defaults for every microfrontend (mfe* blocks below); any mfe<Name> block can override
-## `rollout` and `stickySessions` the same way.
-## Old and new versions of an MFE must not serve one browser at the same time: each pod only has
-## its own build's hashed chunks, so mixing them 404s (see service-ui's
-## docs/microfrontends/production-readiness.md, rule 6).
-microfrontends:
-  rollout:
-    ## Start every new pod before any old one goes, so versions mix for one switch-over
-    ## instead of a pod-by-pod rollout.
-    maxSurge: 100%
-    maxUnavailable: 0
-    ## A new pod only takes traffic after it has been ready this long.
-    minReadySeconds: 10
-    ## A stopping pod keeps serving this long while Traefik takes it out of rotation (preStop), so
-    ## browsers pinned to it move to a new pod instead of getting a 502/504.
-    drainSeconds: 10
-  stickySessions:
-    ## Traefik keeps a browser on one pod (cookie), so remoteEntry.js and its chunks come from the
-    ## same version during a switch-over.
-    enabled: true
-    ## The routing cookie's attributes. It only names a backend pod and holds no user data.
-    ## secure: defaults to tls.enabled, so plain-HTTP installs get a cookie the browser sends back.
-    ##   Set it to true when HTTPS ends before Traefik (e.g. at a cloud load balancer).
-    ## sameSite: lax by default; none also needs secure: true, or browsers drop the cookie.
-    cookie: {}
-    #   secure: true
-    #   sameSite: lax
 mfeSimulator:
   enabled: false
-  image: cognigy.azurecr.io/mfe-simulator:release-3b4b596f78-1795163580
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-simulator:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -4838,33 +4220,13 @@ mfeSimulator:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-simulator
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-simulator
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  ## Spread and PDB default on when this MFE is HPA-managed (hpa.enabled + hpa.services.<mfe>.enabled).
 mfeInteractionPanel:
   enabled: false
-  image: cognigy.azurecr.io/mfe-interaction-panel:release-8c7cf18a50-1795626767
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-interaction-panel:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -4874,32 +4236,13 @@ mfeInteractionPanel:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-interaction-panel
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-interaction-panel
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeSidebar:
   enabled: false
-  image: cognigy.azurecr.io/mfe-sidebar:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-sidebar:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -4909,32 +4252,13 @@ mfeSidebar:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-sidebar
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-sidebar
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeGlobalToolbar:
   enabled: false
-  image: cognigy.azurecr.io/mfe-global-toolbar:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-global-toolbar:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -4944,32 +4268,13 @@ mfeGlobalToolbar:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-global-toolbar
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-global-toolbar
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeKnowledgeStore:
   enabled: false
-  image: cognigy.azurecr.io/mfe-knowledge-store:release-3b4b596f78-1795163580
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-knowledge-store:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -4979,32 +4284,13 @@ mfeKnowledgeStore:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-knowledge-store
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-knowledge-store
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeExample:
   enabled: false
-  image: cognigy.azurecr.io/mfe-example:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-example:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5014,32 +4300,13 @@ mfeExample:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-example
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-example
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeEndpoints:
   enabled: false
-  image: cognigy.azurecr.io/mfe-endpoints:release-cd6e6915da-1795543060
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-endpoints:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5049,32 +4316,13 @@ mfeEndpoints:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-endpoints
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-endpoints
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeProjectSettings:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-settings:release-4397256337-1795539317
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-project-settings:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5084,32 +4332,13 @@ mfeProjectSettings:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-settings
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-settings
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeToolkit:
   enabled: false
-  image: cognigy.azurecr.io/mfe-toolkit:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-toolkit:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5119,32 +4348,13 @@ mfeToolkit:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-toolkit
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-toolkit
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeContactProfiles:
   enabled: false
-  image: cognigy.azurecr.io/mfe-contact-profiles:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-contact-profiles:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5154,67 +4364,13 @@ mfeContactProfiles:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-contact-profiles
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-contact-profiles
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeConnections:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-connections:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-connections
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-connections
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfePackaging:
   enabled: false
-  image: cognigy.azurecr.io/mfe-packaging:release-4397256337-1795539317
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-packaging:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5224,32 +4380,13 @@ mfePackaging:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-packaging
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-packaging
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeProjectResources:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-resources:release-7a7cd7387d-1795592969
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-project-resources:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5259,32 +4396,13 @@ mfeProjectResources:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-resources
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-resources
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeSnapshots:
   enabled: false
-  image: cognigy.azurecr.io/mfe-snapshots:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-snapshots:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5294,32 +4412,13 @@ mfeSnapshots:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-snapshots
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-snapshots
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeLoginPage:
   enabled: false
-  image: cognigy.azurecr.io/mfe-login-page:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-login-page:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5329,32 +4428,13 @@ mfeLoginPage:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-login-page
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-login-page
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeNluConnectors:
   enabled: false
-  image: cognigy.azurecr.io/mfe-nlu-connectors:release-236dde6b80-1794589469
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-nlu-connectors:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5364,32 +4444,13 @@ mfeNluConnectors:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-nlu-connectors
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-nlu-connectors
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeLexicons:
   enabled: false
-  image: cognigy.azurecr.io/mfe-lexicons:release-236dde6b80-1794589469
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-lexicons:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5399,32 +4460,13 @@ mfeLexicons:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-lexicons
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-lexicons
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeGoals:
   enabled: false
-  image: cognigy.azurecr.io/mfe-goals:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-goals:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5434,32 +4476,13 @@ mfeGoals:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-goals
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-goals
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeIntentTrainer:
   enabled: false
-  image: cognigy.azurecr.io/mfe-intent-trainer:release-236dde6b80-1794589469
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-intent-trainer:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5469,32 +4492,13 @@ mfeIntentTrainer:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-intent-trainer
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-intent-trainer
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeProjectOverview:
   enabled: false
-  image: cognigy.azurecr.io/mfe-project-overview:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-project-overview:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5504,32 +4508,13 @@ mfeProjectOverview:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-overview
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-overview
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfeLogs:
   enabled: false
-  image: cognigy.azurecr.io/mfe-logs:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-logs:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5539,32 +4524,13 @@ mfeLogs:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-logs
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-logs
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 mfePlaybooks:
   enabled: false
-  image: cognigy.azurecr.io/mfe-playbooks:release-c26ebcdc94-1794586345
-  replicaCount: 3
+  image: cognigy.azurecr.io/mfe-playbooks:release-591fa062a5-1793189563
+  replicaCount: 1
   resources:
     requests:
       cpu: "50m"
@@ -5574,241 +4540,12 @@ mfePlaybooks:
       memory: 64Mi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-playbooks
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-playbooks
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeFunctions:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-functions:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-functions
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-functions
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeProjectMembers:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-project-members:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-members
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-project-members
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeDashboard:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-dashboard:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-dashboard
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-dashboard
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeTokens:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-tokens:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-tokens
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-tokens
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeLocales:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-locales:release-c26ebcdc94-1794586345
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-locales
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-locales
-      matchLabelKeys:
-        - pod-template-hash
-  nodeSelector: {}
-  tolerations: []
-  priorityClassName: ""
-mfeVersions:
-  enabled: false
-  image: cognigy.azurecr.io/mfe-versions:release-4c1c1e4ae9-1794586841
-  replicaCount: 3
-  resources:
-    requests:
-      cpu: "50m"
-      memory: 32Mi
-    limits:
-      cpu: "100m"
-      memory: 64Mi
-  securityContext: {}
-  affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-versions
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: mfe-versions
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpEmbeddingEn:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-en:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-en:release-25b2b55241-1786091515
   replicaCount: 2
   resources:
     requests:
@@ -5819,13 +4556,12 @@ serviceNlpEmbeddingEn:
       memory: 3Gi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpEmbeddingXx:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-xx:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-xx:release-25b2b55241-1786091515
   replicaCount: 2
   resources:
     requests:
@@ -5836,13 +4572,12 @@ serviceNlpEmbeddingXx:
       memory: 2Gi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpEmbeddingGe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-embedding-ge:release-0fbd09e89f-1794479003
+  image: cognigy.azurecr.io/service-nlp-embedding-ge:release-25b2b55241-1786091515
   replicaCount: 2
   resources:
     requests:
@@ -5853,17 +4588,12 @@ serviceNlpEmbeddingGe:
       memory: 4Gi
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreEn:
   enabled: false
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreEn) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: en-US,en-AU,en-CA,en-IN,en-GB
-  image: cognigy.azurecr.io/service-nlp-classifier-en:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier-en:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -5877,13 +4607,12 @@ serviceNlpClassifierScoreEn:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainEn:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-en:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier-en:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -5897,13 +4626,12 @@ serviceNlpClassifierTrainEn:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpOrchestrator:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-orchestrator:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-orchestrator:release-34d29f960e-1790147816
   replicaCount: 2
   resources:
     requests:
@@ -5917,17 +4645,12 @@ serviceNlpOrchestrator:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreGe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ge:release-9fd93c6adb-1793610105
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreGe) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: ge-GE,sv-SE,fi-FI,da-DK,nn-NO,vi-VN,hi-IN,bn-IN,ta-IN
+  image: cognigy.azurecr.io/service-nlp-classifier-ge:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -5941,13 +4664,12 @@ serviceNlpClassifierScoreGe:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainGe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ge:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier-ge:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -5961,17 +4683,12 @@ serviceNlpClassifierTrainGe:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreDe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier:release-9fd93c6adb-1793610105
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreDe) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: de-DE
+  image: cognigy.azurecr.io/service-nlp-classifier:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -5985,13 +4702,12 @@ serviceNlpClassifierScoreDe:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainDe:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6005,17 +4721,12 @@ serviceNlpClassifierTrainDe:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreJa:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ja:release-9fd93c6adb-1793610105
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreJa) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: ja-JP
+  image: cognigy.azurecr.io/service-nlp-classifier-ja:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6029,13 +4740,12 @@ serviceNlpClassifierScoreJa:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainJa:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ja:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier-ja:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6049,17 +4759,12 @@ serviceNlpClassifierTrainJa:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreKo:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ko:release-9fd93c6adb-1793610105
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreKo) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: ko-KR
+  image: cognigy.azurecr.io/service-nlp-classifier-ko:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6073,13 +4778,12 @@ serviceNlpClassifierScoreKo:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainKo:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier-ko:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier-ko:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6093,17 +4797,12 @@ serviceNlpClassifierTrainKo:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierScoreXx:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier:release-9fd93c6adb-1793610105
-  ## Languages (LANGUAGES_TO_RUN) served by this deployment. One RabbitMQ score queue is consumed per language code,
-  ## and the KEDA trigger (hpa.services.serviceNlpClassifierScoreXx) is derived from this value.
-  ## Override this value instead of setting LANGUAGES_TO_RUN via extraEnvVars, otherwise the KEDA trigger will not follow.
-  languages: ar-AE,es-ES,fr-FR,nl-NL,it-IT,pl-PL,pt-PT,pt-BR,th-TH,ru-RU,tr-TR,zh-CN
+  image: cognigy.azurecr.io/service-nlp-classifier:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6117,13 +4816,12 @@ serviceNlpClassifierScoreXx:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceNlpClassifierTrainXx:
   enabled: false
-  image: cognigy.azurecr.io/service-nlp-classifier:release-9fd93c6adb-1793610105
+  image: cognigy.azurecr.io/service-nlp-classifier:release-05620e6e91-1791192535
   replicaCount: 2
   resources:
     requests:
@@ -6137,12 +4835,11 @@ serviceNlpClassifierTrainXx:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 serviceSearchOrchestrator:
-  image: cognigy.azurecr.io/service-search-orchestrator:release-7eb07f4-1794561868
+  image: cognigy.azurecr.io/service-search-orchestrator:release-07b2d47-1789743195
   replicaCount: 3
   resources:
     requests:
@@ -6154,7 +4851,6 @@ serviceSearchOrchestrator:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -6162,8 +4858,8 @@ serviceSearchOrchestrator:
 
 serviceCxoneAwsGateway:
   enabled: false
-  ownerTeam: zinc
-  image: cognigy.azurecr.io/service-cxone-aws-gateway:release-ad2acdd-1793982020
+  ownerTeam: boron
+  image: cognigy.azurecr.io/service-cxone-aws-gateway:release-a58f243-1793189297
   replicaCount: 1
   internalApiIngress:
     enabled: false
@@ -6183,19 +4879,16 @@ serviceCxoneAwsGateway:
     limits:
       cpu: "0.3"
       memory: 512M
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
   serviceAccountName: ""
 
 agentAssistBackend:
-  image: cognigy.azurecr.io/agent-assist-backend:main-0469269-1793262543
+  image: cognigy.azurecr.io/agent-assist-backend:main-4322cee-1791461229
   replicaCount: 3
   resources:
     limits:
@@ -6204,35 +4897,14 @@ agentAssistBackend:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: agent-assist-backend
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: agent-assist-backend
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
 agentAssistFrontend:
-  image: cognigy.azurecr.io/agent-assist-frontend:main-473751b-1793369751
+  image: cognigy.azurecr.io/agent-assist-frontend:main-4322cee-1791461229
   replicaCount: 3
   resources:
     limits:
@@ -6241,30 +4913,9 @@ agentAssistFrontend:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: agent-assist-frontend
-      matchLabelKeys:
-        - pod-template-hash
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      nodeTaintsPolicy: Honor
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app: agent-assist-frontend
-      matchLabelKeys:
-        - pod-template-hash
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -6278,12 +4929,9 @@ agentAssistGenesysNotificationsForwarder:
     requests:
       cpu: 400m
       memory: 400Mi
-  nodeOptions:
-    max-old-space-size-percentage: 75
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -6304,7 +4952,7 @@ migration:
 ### Configuration for Kubernetes jobs that sync data between mongodb and the vector database ###
 jobSyncKnowledgeData:
   enabled: false
-  image: cognigy.azurecr.io/job-sync-knowledge-data:release-5dcc934-1794561465
+  image: cognigy.azurecr.io/job-sync-knowledge-data:release-46e0916-1793189575
   resources:
     requests:
       cpu: "0.3"
@@ -6332,7 +4980,7 @@ jobSyncKnowledgeData:
   priorityClassName: ""
 
 taskProcessKnowledgeSourceFile:
-  image: cognigy.azurecr.io/task-process-knowledge-source-file:release-b27009a-1794561842
+  image: cognigy.azurecr.io/task-process-knowledge-source-file:release-ec1b7d6-1793189635
   resources:
     requests:
       cpu: "0.1"
@@ -6340,8 +4988,7 @@ taskProcessKnowledgeSourceFile:
     limits:
       cpu: "0.3"
       memory: 1000M
-  nodeOptions:
-    max-old-space-size-percentage: 75
+  nodeOptions: "--max-old-space-size=2048"
   activeDeadlineSeconds: 900 # 15 minutes
   ttlSecondsAfterFinished: 900 # 15 minutes
   extraEnvVars: []
@@ -6353,7 +5000,7 @@ taskProcessKnowledgeSourceFile:
   tolerations: []
   priorityClassName: ""
 taskProcessKnowledgeSourceUrl:
-  image: cognigy.azurecr.io/task-process-knowledge-source-url:release-756f338-1794561486
+  image: cognigy.azurecr.io/task-process-knowledge-source-url:release-670f43d-1793189580
   resources:
     requests:
       cpu: "0.1"
@@ -6372,7 +5019,7 @@ taskProcessKnowledgeSourceUrl:
   tolerations: []
   priorityClassName: ""
 taskIngestKnowledgeChunks:
-  image: cognigy.azurecr.io/task-ingest-knowledge-chunks:release-4d51002-1794361186
+  image: cognigy.azurecr.io/task-ingest-knowledge-chunks:release-c145b7c-1793189569
   resources:
     requests:
       cpu: "0.1"
@@ -6391,7 +5038,7 @@ taskIngestKnowledgeChunks:
   tolerations: []
   priorityClassName: ""
 taskRunKnowledgeExtension:
-  image: cognigy.azurecr.io/task-run-knowledge-extension:release-0081a67-1793899658
+  image: cognigy.azurecr.io/task-run-knowledge-extension:release-9bc8a88-1793189612
   resources:
     requests:
       cpu: "0.1"
@@ -6415,7 +5062,7 @@ taskRunKnowledgeExtension:
     concurrencyPolicy: Forbid
 
 taskCreatePackageNfs:
-  image: cognigy.azurecr.io/service-resources:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-resources:release-ed4eb28f10-1793288429
   resources:
     requests:
       cpu: "1"
@@ -6434,34 +5081,18 @@ taskCreatePackageNfs:
   tolerations: []
   priorityClassName: ""
 
-inPlatformLlmBilling:
-  # Master flag for InPlatformLLM conversation-based billing (CSA-102072) — distinct from
-  # inPlatformLlm.enabled below, which controls whether In-Platform LLM model configs exist at
-  # all. This one controls whether their *usage* gets counted/split for conversation-based
-  # billing (1244/1245/1246) in service-security and service-usage. Sets
-  # FEATURE_ENABLE_IN_PLATFORM_LLM_BILLING in the shared cognigy-env configmap, so both services
-  # (and the combined billing-report cron) pick it up automatically.
-  enabled: false
 inPlatformLlm:
   enabled: false
-  # Platform-internal in-platform LLMs (e.g. Ask AI, entries with `internal: true`).
-  # Sets FEATURE_ENABLE_IN_PLATFORM_LLM_INTERNAL. Independent of inPlatformLlm.enabled (the customer-facing
-  # feature, enabled per customer after the SKU agreement): Ask AI works without it.
-  # Keep disabled where the feature is unavailable (FedRAMP, Sovereign, on-prem).
-  internal:
-    enabled: false
   # In-platform LLM config. Populate in your environment-specific values file.
   # inPlatformLLM: fields for "In-Platform LLM" (prompt/chat models)
   # inPlatformLLMEmbedding: fields for "In-Platform LLM (Embedding)" (embedding models)
-  # modelTier: optional — "included" (default) or "resell" (needs the per-organisation resell toggle in Management UI,
-  #   default from env ORG_LEVEL_RESELL_LLM_DEFAULT on service-security via serviceSecurity.extraEnvVars). Internal entries are always "included".
   # useCases: optional — omit to fall back to every use case supported by the model's modelGroup.
   # defaultUseCases: optional — use cases this LLM is pre-assigned as the default model for;
   #   falls back to useCases (and its modelGroup default) when omitted. Never applied to the LLM object.
   config:
-    NiceProvidedInPlatformLLM:
+    inPlatformLLM:
       configSetPoolRef: gpt-5.6-luna-pool
-      displayName: "gpt-5.6-luna (Included by NiCE Cognigy)"
+      displayName: "Preselected Model (gpt-5.6-luna)"
       defaultUseCases:
         [
           "aiAgent",
@@ -6482,21 +5113,11 @@ inPlatformLlm:
       customModelOptions:
         reasoning:
           effort: "low"
-      description: "Included in the conversation price"
-    NiceProvidedInPlatformLLMEmbedding:
+    inPlatformLLMEmbedding:
       configSetPoolRef: text-embedding-3-small-pool
-      displayName: "text-embedding-3-small (Included by NiCE Cognigy)"
+      displayName: "Preselected Model (text-embedding-3-small)"
       defaultUseCases: [ "knowledgeSearch" ]
       orgWhitelist: []
-      description: "Included in the conversation price"
-    inPlatformLLMAskAi:
-      configSetPoolRef: sonnet-4-6-askai-pool
-      orgWhitelist: [] # set to "*" per environment
-      internal: true
-      displayName: "Claude Sonnet 5.5 (Included by NiCE Cognigy)"
-      description: "This model is only available for AI Assist and cannot be used for
-        production within the included price"
-      useCases: [ "askAi" ]
 
 jobSyncInPlatformLlms:
   enabled: false
@@ -6508,7 +5129,7 @@ jobSyncInPlatformLlms:
       cpu: "0.3"
       memory: 500M
   schedule: "0 * * * *" # every hour
-  backoffLimit: 1
+  backoffLimit: 0
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   activeDeadlineSeconds: 3600 # 60 minutes max run time
@@ -6521,10 +5142,10 @@ jobSyncInPlatformLlms:
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
-  restartPolicy: Never
+  restartPolicy: OnFailure
 
 cronNfsCleanup:
-  image: cognigy.azurecr.io/cron-nfs-cleanup:release-425d9bf-1793970709
+  image: cognigy.azurecr.io/cron-nfs-cleanup:release-5121874-1793189306
   resources:
     requests:
       cpu: "0.1"
@@ -6554,7 +5175,7 @@ cronNfsCleanup:
   priorityClassName: ""
 
 cronNfsCleanupTranscripts:
-  image: cognigy.azurecr.io/cron-nfs-cleanup-transcripts:release-0043ee9-1794299159
+  image: cognigy.azurecr.io/cron-nfs-cleanup-transcripts:release-36bab13-1790240620
   resources:
     requests:
       cpu: "0.1"
@@ -6863,13 +5484,6 @@ hpa:
               type: Utilization
               averageUtilization: 50
       behavior:
-        # cap scale-up so short bursts on the resources queue cannot exhaust node CPU
-        scaleUp:
-          stabilizationWindowSeconds: 60
-          policies:
-            - type: Pods
-              value: 5
-              periodSeconds: 60
         scaleDown:
           stabilizationWindowSeconds: 900
     serviceFunctionExecution:
@@ -7124,9 +5738,6 @@ hpa:
               mode: QueueLength
               # prefetch defaults to 100 (INSIGHTS_SERVICE_COLLECTOR_AMQP_PREFETCH_VALUE)
               value: "80"
-              # The collector holds prefetched messages unacked until its batch flush, so counting
-              # them makes a slow flush scale out pods that each hold another full prefetch.
-              excludeUnacknowledged: "true"
               useRegex: "true"
               operation: sum
             authenticationRef:
@@ -7269,29 +5880,6 @@ hpa:
               type: Utilization
               averageUtilization: 50
       behavior: {}
-    serviceSearchOrchestrator:
-      name: service-search-orchestrator
-      enabled: true
-      ## enable KEDA for the service
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 30
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
     serviceNlpOrchestrator:
       name: service-nlp-orchestrator
       enabled: false
@@ -7303,16 +5891,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: nlp-orchestrator-score-v2
-              mode: QueueLength
-              # the orchestrator holds up to NLP_ORCHESTRATOR_SCORE_PREFETCH_COUNT (default: 100) unacked messages per
-              # pod while it waits for the classifier, and QueueLength counts unacked messages too
-              value: "50"
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7405,18 +5983,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreEn.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7440,18 +6006,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreDe.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7475,18 +6029,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreXx.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7510,18 +6052,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreGe.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7545,18 +6075,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreJa.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7580,18 +6098,6 @@ hpa:
             metricType: Utilization
             metadata:
               value: "60"
-          - type: rabbitmq
-            metadata:
-              protocol: http
-              queueName: '{{ include "cognigy-ai.nlp.scoreQueueRegex"
-                $.Values.serviceNlpClassifierScoreKo.languages }}'
-              mode: QueueLength
-              # one score queue per language. The classifier prefetches 1 message (NLP_CLASSIFIER_SCORE_PREFETCH_COUNT)
-              value: "50"
-              useRegex: "true"
-              operation: sum
-            authenticationRef:
-              name: "{{ $.Values.rabbitmq.defaultSecret }}"
       minReplicas: 2
       maxReplicas: 30
       metrics:
@@ -7664,1019 +6170,6 @@ hpa:
               type: Utilization
               averageUtilization: 70
       behavior: {}
-    ## Microfrontends: keep each "enabled" in sync with the matching mfe*.enabled, otherwise an HPA is created
-    ## for a Deployment that does not exist.
-    mfeSimulator:
-      name: mfe-simulator
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeInteractionPanel:
-      name: mfe-interaction-panel
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeSidebar:
-      name: mfe-sidebar
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeGlobalToolbar:
-      name: mfe-global-toolbar
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeKnowledgeStore:
-      name: mfe-knowledge-store
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeEndpoints:
-      name: mfe-endpoints
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeExample:
-      name: mfe-example
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeProjectSettings:
-      name: mfe-project-settings
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeSnapshots:
-      name: mfe-snapshots
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeToolkit:
-      name: mfe-toolkit
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeContactProfiles:
-      name: mfe-contact-profiles
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeConnections:
-      name: mfe-connections
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfePackaging:
-      name: mfe-packaging
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeProjectResources:
-      name: mfe-project-resources
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeLoginPage:
-      name: mfe-login-page
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeNluConnectors:
-      name: mfe-nlu-connectors
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeLexicons:
-      name: mfe-lexicons
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeIntentTrainer:
-      name: mfe-intent-trainer
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeGoals:
-      name: mfe-goals
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeProjectOverview:
-      name: mfe-project-overview
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeLogs:
-      name: mfe-logs
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfePlaybooks:
-      name: mfe-playbooks
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeFunctions:
-      name: mfe-functions
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeProjectMembers:
-      name: mfe-project-members
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeDashboard:
-      name: mfe-dashboard
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeTokens:
-      name: mfe-tokens
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeLocales:
-      name: mfe-locales
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-    mfeVersions:
-      name: mfe-versions
-      enabled: false
-      keda:
-        enabled: true
-        triggers:
-          - type: cpu
-            metricType: Utilization
-            metadata:
-              value: "50"
-      minReplicas: 3
-      maxReplicas: 10
-      metrics:
-        - type: Resource
-          resource:
-            name: cpu
-            target:
-              type: Utilization
-              averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 900
-
-## PodDisruptionBudgets for voluntary evictions (node drain, cluster-autoscaler scale-down); maxUnavailable wins over minAvailable.
-pdb:
-  enabled: true
-  services:
-    serviceApi:
-      enabled: true
-      name: service-api
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAi:
-      enabled: false
-      name: service-ai
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAlexaManagement:
-      enabled: false
-      name: service-alexa-management
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAnalyticsCollector:
-      enabled: false
-      name: service-analytics-collector
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAnalyticsConversations:
-      enabled: false
-      name: service-analytics-conversations
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAnalyticsOdata:
-      enabled: false
-      name: service-analytics-odata
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAnalyticsReporter:
-      enabled: false
-      name: service-analytics-reporter
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAppSessionManager:
-      enabled: false
-      name: service-app-session-manager
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceAuthGateway:
-      enabled: false
-      name: service-auth-gateway
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceCollaboration:
-      enabled: false
-      name: service-collaboration
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceCollector:
-      enabled: false
-      name: service-collector
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceCustomModules:
-      enabled: false
-      name: service-custom-modules
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceEndpoint:
-      enabled: false
-      name: service-endpoint
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceFunctionExecution:
-      enabled: false
-      name: service-function-execution
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceFunctionScheduler:
-      enabled: false
-      name: service-function-scheduler
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceHandover:
-      enabled: false
-      name: service-handover
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceHandoverInactivity:
-      enabled: false
-      name: service-handover-inactivity
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceHttp:
-      enabled: false
-      name: service-http
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceInsightsApi:
-      enabled: false
-      name: service-insights-api
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceInsightsUi:
-      enabled: false
-      name: service-insights-ui
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceLogs:
-      enabled: false
-      name: service-logs
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceNlpMatcher:
-      enabled: false
-      name: service-nlp-matcher
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceNlpNer:
-      enabled: false
-      name: service-nlp-ner
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceParser:
-      enabled: false
-      name: service-parser
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    servicePlaybookExecution:
-      enabled: false
-      name: service-playbook-execution
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceProfiles:
-      enabled: false
-      name: service-profiles
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceResources:
-      enabled: false
-      name: service-resources
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceRuntimeFileManager:
-      enabled: false
-      name: service-runtime-file-manager
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceSecurity:
-      enabled: false
-      name: service-security
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceSentinel:
-      enabled: false
-      name: service-sentinel
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceSessionStateManager:
-      enabled: false
-      name: service-session-state-manager
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceStaticFiles:
-      enabled: false
-      name: service-static-files
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceTaskManager:
-      enabled: false
-      name: service-task-manager
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceTesting:
-      enabled: false
-      name: service-testing
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceTrainer:
-      enabled: false
-      name: service-trainer
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceUi:
-      enabled: false
-      name: service-ui
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    serviceWebchat:
-      enabled: false
-      name: service-webchat
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeSimulator:
-      enabled: false
-      name: mfe-simulator
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeInteractionPanel:
-      enabled: false
-      name: mfe-interaction-panel
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeSidebar:
-      enabled: false
-      name: mfe-sidebar
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeGlobalToolbar:
-      enabled: false
-      name: mfe-global-toolbar
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeKnowledgeStore:
-      enabled: false
-      name: mfe-knowledge-store
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeEndpoints:
-      enabled: false
-      name: mfe-endpoints
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeExample:
-      enabled: false
-      name: mfe-example
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeProjectSettings:
-      enabled: false
-      name: mfe-project-settings
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeSnapshots:
-      enabled: false
-      name: mfe-snapshots
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeToolkit:
-      enabled: false
-      name: mfe-toolkit
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeContactProfiles:
-      enabled: false
-      name: mfe-contact-profiles
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeConnections:
-      enabled: false
-      name: mfe-connections
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfePackaging:
-      enabled: false
-      name: mfe-packaging
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeProjectResources:
-      enabled: false
-      name: mfe-project-resources
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeLoginPage:
-      enabled: false
-      name: mfe-login-page
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeNluConnectors:
-      enabled: false
-      name: mfe-nlu-connectors
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeLexicons:
-      enabled: false
-      name: mfe-lexicons
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeIntentTrainer:
-      enabled: false
-      name: mfe-intent-trainer
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeGoals:
-      enabled: false
-      name: mfe-goals
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeProjectOverview:
-      enabled: false
-      name: mfe-project-overview
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeLogs:
-      enabled: false
-      name: mfe-logs
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfePlaybooks:
-      enabled: false
-      name: mfe-playbooks
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeFunctions:
-      enabled: false
-      name: mfe-functions
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeProjectMembers:
-      enabled: false
-      name: mfe-project-members
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeDashboard:
-      enabled: false
-      name: mfe-dashboard
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeTokens:
-      enabled: false
-      name: mfe-tokens
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeLocales:
-      enabled: false
-      name: mfe-locales
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
-    mfeVersions:
-      enabled: false
-      name: mfe-versions
-      minAvailable: ""
-      maxUnavailable: "66%"
-      unhealthyPodEvictionPolicy: AlwaysAllow
 
 ## PriorityClass(es) for services
 ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#priorityclass
@@ -8937,7 +6430,6 @@ clamd:
   extraEnvVars: []
   securityContext: {}
   affinity: {}
-  topologySpreadConstraints: []
   nodeSelector: {}
   tolerations: []
   priorityClassName: ""
@@ -9006,11 +6498,6 @@ tracing:
     ## Do NOT set OTEL_RESOURCE_ATTRIBUTES here: it silently drops service.version in
     ## the 8 reloadable-config services. See shared/observability/otel.ts:80-103.
     extraEnvVars: []
-    ## Tracing of the Triton-based service-nlp-embedding-{en,ge,xx} (--trace-config args),
-    ## on top of enabled above. Off by default: with tracing on, Triton 24.10 segfaulted
-    ## under load and hung until its liveness probe killed it, failing NLU for minutes.
-    triton:
-      enabled: false
 
 ## Extra objects to deploy with the release. Accepts a list of resource manifests
 ## Example:
@@ -9043,11 +6530,7 @@ traefik:
     imagePullSecrets:
       - name: cognigy-registry-token
     replicas: 3
-    ## Istio ambient: inbound traffic from the cloud LB bypasses ztunnel, whose inbound capture drops long-lived
-    ## websocket connections arriving from node/LB source IPs. In-mesh callers still connect via HBONE (mTLS) and
-    ## outbound traffic to the backends stays in the mesh. No effect when the namespace isn't enrolled in ambient.
-    podAnnotations:
-      ambient.istio.io/bypass-inbound-capture: "true"
+    podAnnotations: {}
     podLabels:
       uniquezone: "set"
   logs:
@@ -9072,19 +6555,6 @@ traefik:
   ingressRoute:
     dashboard:
       enabled: false
-  providers:
-    kubernetesGateway:
-      enabled: true
-      # Both Traefik instances use the same GatewayClass controllerName, the selector keeps them apart
-      labelSelector: "instance=traefik"
-  gatewayClass:
-    enabled: true
-    name: traefik
-    labels:
-      instance: traefik
-  gateway:
-    # Gateways are rendered per subdomain in templates/gateway/, as hostnames and certificates come from the parent chart values
-    enabled: false
   additionalArguments: []
   ports:
     traefik:
@@ -9513,8 +6983,8 @@ insights:
       hook: "post-install,pre-upgrade"
       hookWeight: "-3"
       deletePolicy: "before-hook-creation,hook-succeeded"
-    image: "cognigy.azurecr.io/insights-db-migration-manager:release-b151ced-179187\
-      4035"
+    image: "cognigy.azurecr.io/insights-db-migration-manager:release-0314f9e-179015\
+      5922"
     resources:
       requests:
         cpu: "1"
@@ -9563,7 +7033,7 @@ insights:
   ## Cleanup/Expiration jobs for Insights (NodeJS image)
   jobDataCleanup:
     enabled: true
-    image: "cognigy.azurecr.io/insights-cleanup-jobs:release-c04be24-1794498083"
+    image: "cognigy.azurecr.io/insights-cleanup-jobs:release-83f23a1-1793189367"
     schedule: "*/15 * * * *"
     concurrencyPolicy: Forbid
     successfulJobsHistoryLimit: 3
@@ -10357,13 +7827,6 @@ serverless:
   ##################
 handover:
   enabled: false
-  # FedRAMP clusters that enable the Go handover service: it publishes to the endpoint-ai-exchange
-  # and reads its own ConfigMap (not cognigy-env), so it needs the SAME value as cognigyEnv
-  # AI_EXCHANGE_ROUTING_HASH_ALGORITHM. Set once at provisioning; leave unset elsewhere (SHA-1).
-  #handover:
-  #  extraEnvVars:
-  #    - name: AI_EXCHANGE_ROUTING_HASH_ALGORITHM
-  #      value: "sha256"
   # Enable the handover MFE
   #ingress:
   #  services:
@@ -10392,9 +7855,3 @@ marketplace:
   #      host: "" #same as the ingress.serviceUi.host
   #marketplaceFrontend:
   #  enabled: true
-
-  ## AI Agents v2 (service-agents) subchart. Do not enable it in production.
-aiAgentsV2:
-  enabled: false
-  fullnameOverride: service-agents
-  nameOverride: service-agents

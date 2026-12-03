@@ -6,7 +6,7 @@ metadata:
   name: cron-nfs-cleanup-transcripts
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: alloy
+    owner-team: aluminium
   annotations:
     "cognigy.com/source-code": "git@github.com:Cognigy/cron-nfs-cleanup-transcripts.git"
 spec:
@@ -15,18 +15,12 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
-    metadata:
-      labels:
-        owner-team: alloy
     spec:
       backoffLimit: {{ .backoffLimit }}
       parallelism: {{ .parallelism }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
-        metadata:
-          labels:
-            owner-team: alloy
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -48,7 +42,7 @@ spec:
               image: {{ include "common.image.render" (dict "global" $.Values.global "image" .image) }}
               resources: {{- toYaml .resources | nindent 16 }}
               env:
-                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
+                {{- include "cognigy-ai.tracing.otel.render" (dict "context" $) | nindent 16 }}
                 {{- if .extraEnvVars }}
                 {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 16 }}
                 {{- end }}
