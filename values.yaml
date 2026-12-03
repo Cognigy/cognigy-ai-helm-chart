@@ -3122,7 +3122,7 @@ rabbitmqOperator:
 
 ### Cognigy.AI components ###
 serviceAi:
-  image: cognigy.azurecr.io/service-ai:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-ai:release-8c7cf18a50-1795626767
   replicaCount: 6
   resources:
     requests:
@@ -3387,7 +3387,7 @@ serviceAnalyticsReporter:
   tolerations: []
   priorityClassName: ""
 serviceApi:
-  image: cognigy.azurecr.io/service-api:release-4397256337-1795539317
+  image: cognigy.azurecr.io/service-api:release-76767d567f-1796305644
   replicaCount: 3
   resources:
     requests:
@@ -4863,7 +4863,7 @@ mfeSimulator:
   ## Spread and PDB default on when this MFE is HPA-managed (hpa.enabled + hpa.services.<mfe>.enabled).
 mfeInteractionPanel:
   enabled: false
-  image: cognigy.azurecr.io/mfe-interaction-panel:release-4397256337-1795539317
+  image: cognigy.azurecr.io/mfe-interaction-panel:release-8c7cf18a50-1795626767
   replicaCount: 3
   resources:
     requests:
