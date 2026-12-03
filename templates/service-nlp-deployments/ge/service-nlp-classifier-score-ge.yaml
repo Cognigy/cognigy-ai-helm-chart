@@ -1,5 +1,5 @@
 {{- if .Values.serviceNlpClassifierScoreGe.enabled }}
-{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" "cognigy-rabbitmq") }}
+{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" $.Values.rabbitmq.defaultSecret) }}
 {{- $redisHa_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.redisHa.auth.existingSecret "defaultSecret" "cognigy-redis-password") }}
 {{- $serviceNlp_dbSecret := include "common.secretName.render" ( dict "existingSecret" $.Values.dbConnectionString.services.serviceNlp.auth.existingSecret "defaultSecret" (printf "cognigy-%s" $.Values.dbConnectionString.services.serviceNlp.serviceName)) }}
 {{- with .Values.serviceNlpClassifierScoreGe }}
@@ -39,6 +39,9 @@ spec:
       {{- if .affinity }}
       affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" $) | nindent 8 }}
       {{- end }}
+      {{- if .topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "common.tplvalues.render" (dict "value" .topologySpreadConstraints "context" $) | nindent 8 }}
+      {{- end }}
       {{- if or (.nodeSelector) (and ($.Values.hpa.enabled) ($.Values.hpa.useHpaNodeSelector) ($.Values.hpa.services.serviceNlpClassifierScoreGe.enabled))}}
       nodeSelector:
         {{- if .nodeSelector }}
@@ -59,6 +62,37 @@ spec:
       {{- end }}
       {{- if .priorityClassName }}
       priorityClassName: {{ .priorityClassName }}
+      {{- end }}
+      {{- with $.Values.sidecarVM4 }}
+      {{- if .enabled }}
+      initContainers:
+        - name: vm4-sidecar
+          image: {{ include "common.image.render" (dict "global" $.Values.global "image" $.Values.serviceNlpClassifierScoreGe.image) }}
+          restartPolicy: Always
+          command:
+            - {{ .binary }}
+          env:
+            {{- if .extraEnvVars }}
+            {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
+            {{- end }}
+          resources: {{- toYaml .resources | nindent 12 }}
+          ports:
+            - name: vm4
+              containerPort: 9000
+          startupProbe:
+            failureThreshold: 30
+            periodSeconds: 1
+            httpGet:
+              path: /health
+              port: 9000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            failureThreshold: 3
+            periodSeconds: 60
+            timeoutSeconds: 10
+      {{- end }}
       {{- end }}
       containers:
         - name: service-nlp-classifier-score-ge
@@ -82,24 +116,32 @@ spec:
             - name: model-config
               mountPath: /models/labse/config.pbtxt
               subPath: labse-config
+            {{- if $.Values.commonConfigs.cognigyRollout }}
+            - name: cognigy-rollout
+              mountPath: /config/rollout
+            {{- end }}
           startupProbe:
             httpGet:
               path: /health/startup
               port: 8001
+            timeoutSeconds: {{ .startupProbe.timeoutSeconds | default 5 }}
+            periodSeconds: {{ .startupProbe.periodSeconds | default 10 }}
+            failureThreshold: {{ .startupProbe.failureThreshold | default 10 }}
           livenessProbe:
             httpGet:
               path: /health/liveness
               port: 8001
-            failureThreshold: 1
-            initialDelaySeconds: 120
-            periodSeconds: 60
-            timeoutSeconds: 60
+            failureThreshold: {{ .livenessProbe.failureThreshold | default 1 }}
+            initialDelaySeconds: {{ .livenessProbe.initialDelaySeconds | default 120 }}
+            periodSeconds: {{ .livenessProbe.periodSeconds | default 60 }}
+            timeoutSeconds: {{ .livenessProbe.timeoutSeconds | default 60 }}
           envFrom:
             - configMapRef:
                 name: cognigy-env
           env:
+            {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 12 }}
             - name: LANGUAGES_TO_RUN
-              value: ge-GE,sv-SE,fi-FI,da-DK,nn-NO,vi-VN,hi-IN,bn-IN,ta-IN
+              value: {{ $.Values.serviceNlpClassifierScoreGe.languages }}
             - name: SCORE
               value: 'true'
             - name: DEFAULT_EMBEDDING_MODEL
@@ -140,6 +182,11 @@ spec:
         - name: model-config
           configMap:
             name: embedding-model-config
+        {{- if $.Values.commonConfigs.cognigyRollout }}
+        - name: cognigy-rollout
+          configMap:
+            name: cognigy-rollout
+        {{- end }}
       {{- include "image.pullSecretsCognigy" $ | nindent 6 }}
       securityContext:
         {{- toYaml .securityContext | nindent 8 }}
