@@ -803,28 +803,16 @@ commonSecrets:
     ## NOTE: When it's set the previous parameter "commonSecrets.cognigyVoicegatewayClientSecret.token" is ignored.
     ##
     existingSecret: ""
-  cognigyProactiveEngineRoomClientSecret:
-    ## Client secret of the Cognigy Proactive EngineRoom OAuth client. Defaults to a random 64 character alphanumeric string.
-    ## The value must be the same as the client secret configured in the Proactive EngineRoom backend, so prefer
+  cognigyProactiveClientSecret:
+    ## Client secret of the Cognigy Proactive OAuth client (used by EngineRoom and Agent). Defaults to a random 64 character alphanumeric string.
+    ## The value must be the same as the client secret configured in AuthenticationService (Cognigy identity provider), so prefer
     ## "existingSecret" (one value, sealed for both namespaces) over a generated one.
     ##
     token: ""
     ## Optionally provide the name of an existing secret containing the client secret. The secret must contain
     ## the key "secret" that contains the value of the secret.
     ##
-    ## NOTE: When it's set the previous parameter "commonSecrets.cognigyProactiveEngineRoomClientSecret.token" is ignored.
-    ##
-    existingSecret: ""
-  cognigyProactiveAgentClientSecret:
-    ## Client secret of the Cognigy Proactive Agent OAuth client. Defaults to a random 64 character alphanumeric string.
-    ## The value must be the same as the client secret configured in the Proactive Agent backend, so prefer
-    ## "existingSecret" (one value, sealed for both namespaces) over a generated one.
-    ##
-    token: ""
-    ## Optionally provide the name of an existing secret containing the client secret. The secret must contain
-    ## the key "secret" that contains the value of the secret.
-    ##
-    ## NOTE: When it's set the previous parameter "commonSecrets.cognigyProactiveAgentClientSecret.token" is ignored.
+    ## NOTE: When it's set the previous parameter "commonSecrets.cognigyProactiveClientSecret.token" is ignored.
     ##
     existingSecret: ""
   vgWebappDefaultLoginCredentials:
