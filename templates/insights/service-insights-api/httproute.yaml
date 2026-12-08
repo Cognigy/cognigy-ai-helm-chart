@@ -20,13 +20,6 @@ spec:
             kind: Middleware
             name: ipwhitelistserviceinsightsapi
         {{- end }}
-        {{- if include "cognigy-ai.insights.api.authGateway.enabled" $ }}
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: auth-gateway-forward-auth
-        {{- end }}
       backendRefs:
         - name: service-insights-api
           port: 8000

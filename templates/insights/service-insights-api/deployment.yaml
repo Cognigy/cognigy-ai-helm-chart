@@ -3,8 +3,6 @@
 {{- $redisHa_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.redisHa.auth.existingSecret "defaultSecret" "cognigy-redis-password") }}
 {{- $serviceInsightsApi_dbSecret := ternary (include "cognigy-ai.insights.postgresql.secret" $) (include "cubejs.postgresql.password.existingSecret" $) $.Values.insights.postgresql.usePartitionedTables }}
 {{- $serviceInsightsApi_mongoDbSecret := include "common.secretName.render" ( dict "existingSecret" $.Values.dbConnectionString.services.serviceInsightsApi.auth.existingSecret "defaultSecret" (printf "cognigy-%s" $.Values.dbConnectionString.services.serviceInsightsApi.serviceName)) }}
-{{- $jwtPublicKey := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.authGatewayKeyPair.existingPublicKeySecret "defaultSecret" "auth-gateway-public-key") }}
-{{- $authGatewayEnabled := include "cognigy-ai.insights.api.authGateway.enabled" $ }}
 {{- $serviceName := "service-insights-api" }}
 {{- /* rbac.yaml only creates serviceAccountName when conversationAnalyzer is enabled */}}
 {{- $existingServiceAccount := ternary .Values.serviceInsightsApi.serviceAccountName "" .Values.serviceInsightsApi.conversationAnalyzer.enabled }}
@@ -36,9 +34,6 @@ spec:
         checksum/mongodb: {{ if not (lookup "v1" "Secret" $.Release.Namespace $serviceInsightsApi_mongoDbSecret) }}{{ $serviceInsightsApi_mongoDbSecret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $serviceInsightsApi_mongoDbSecret).data | sha256sum }}{{ end }}
         {{- if include "cognigy-ai.insights.postgresql.enabled" $ }}
         checksum/postgres: {{ if not (lookup "v1" "Secret" $.Release.Namespace $serviceInsightsApi_dbSecret) }}{{ $serviceInsightsApi_dbSecret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $serviceInsightsApi_dbSecret).data | sha256sum }}{{ end }}
-        {{- end }}
-        {{- if $authGatewayEnabled }}
-        checksum/jwtPublicKey: {{ if not (lookup "v1" "Secret" $.Release.Namespace $jwtPublicKey) }}{{ $jwtPublicKey | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $jwtPublicKey).data | sha256sum }}{{ end }}
         {{- end }}
         {{- if $.Values.cognigyCommonPodAnnotations }}
         {{- include "common.tplvalues.render" (dict "value" $.Values.cognigyCommonPodAnnotations "context" $) | nindent 8 }}
@@ -138,10 +133,6 @@ spec:
             - name: LOG_REDACTION_ENABLED
               value: "true"
             {{- end }}
-            {{- if $authGatewayEnabled }}
-            - name: AUTH_GATEWAY_JWT_PUBLIC_KEY_PATH_AND_FILENAME
-              value: "/var/run/secrets/internal-auth-gateway-jwt-public-key.pem"
-            {{- end }}
             {{- if $.Values.serviceInsightsApi.conversationAnalyzer.enabled }}
             - name: ANALYTICS_COLLECTOR_MONGODB_URI
               valueFrom:
@@ -173,10 +164,6 @@ spec:
                   key: secret
             {{- end }}
             {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" $serviceName) | nindent 12 }}
-            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
-            {{- with .nodeOptions }}
-            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
-            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
@@ -191,11 +178,6 @@ spec:
             - name: redis-password
               mountPath: /var/run/secrets/redis-password.conf
               subPath: redis-password.conf
-            {{- if $authGatewayEnabled }}
-            - name: auth-gateway-public-key
-              mountPath: /var/run/secrets/internal-auth-gateway-jwt-public-key.pem
-              subPath: internal-auth-gateway-jwt-public-key.pem
-            {{- end }}
             {{- if $.Values.serviceInsightsApi.conversationAnalyzer.enabled }}
             - name: analyzer-job-config
               mountPath: /var/run/config/analyzer-jobs
@@ -236,13 +218,6 @@ spec:
         - name: redis-password
           secret:
             secretName: {{ $redisHa_secret }}
-        {{- if $authGatewayEnabled }}
-        # public key to verify short lived JWTs issued by service-auth-gateway
-        - name: auth-gateway-public-key
-          secret:
-            secretName: {{ $jwtPublicKey }}
-            defaultMode: 420
-        {{- end }}
         {{- if $.Values.serviceInsightsApi.conversationAnalyzer.enabled }}
         - name: analyzer-job-config
           configMap:

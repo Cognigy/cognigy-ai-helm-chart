@@ -10,9 +10,6 @@
 {{- $niceCxOneOAuthClient_secret := include "common.secretName.render" ( dict "existingSecret" ((($.Values.niceCXOne).handoverService).oAuthClient).existingSecret "defaultSecret" "cognigy-service-handover-nice-cxone-oauth-client" )}}
 {{- $serviceName := "service-handover" }}
 {{- with .Values.serviceHandover }}
-{{- $shutdown := .shutdown | default dict }}
-{{- $preStopSleepSeconds := ternary $shutdown.preStopSleepSeconds 10 (hasKey $shutdown "preStopSleepSeconds") }}
-{{- $drainTimeoutSeconds := ternary $shutdown.drainTimeoutSeconds 20 (hasKey $shutdown "drainTimeoutSeconds") }}
 ---
 {{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "existingServiceAccount" .serviceAccountName "ownerTeam" "iron" "context" $) }}
 ---
@@ -83,16 +80,9 @@ spec:
       {{- if .priorityClassName }}
       priorityClassName: {{ .priorityClassName }}
       {{- end }}
-      terminationGracePeriodSeconds: {{ add $preStopSleepSeconds $drainTimeoutSeconds 15 }}
       containers:
         - name: {{ $serviceName }}
           image: {{ include "common.image.render" (dict "global" $.Values.global "image" .image) }}
-          {{- if gt (int $preStopSleepSeconds) 0 }}
-          lifecycle:
-            preStop:
-              sleep:
-                seconds: {{ $preStopSleepSeconds }}
-          {{- end }}
           resources: {{- toYaml .resources | nindent 12 }}
           ports:
             - name: http
@@ -206,22 +196,10 @@ spec:
             - name: LOG_REDACTION_ENABLED
               value: "true"
             {{- end }}
-            - name: SHUTDOWN_DRAIN_TIMEOUT_MS
-              value: {{ mul $drainTimeoutSeconds 1000 | quote }}
             {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" $serviceName) | nindent 12 }}
-            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
-            {{- with .nodeOptions }}
-            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
-            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
-          readinessProbe:
-            tcpSocket:
-              port: http
-            periodSeconds: 2
-            timeoutSeconds: 1
-            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /

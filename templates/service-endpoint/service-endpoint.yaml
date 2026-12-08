@@ -161,10 +161,6 @@ spec:
             {{- end }}
             {{- include "cognigy-ai.v2v.secretEnv" (dict "context" $ "keys" (list "V2V_BRIDGE_API_KEY" "V2V_CALLBACK_SECRET" "V2V_FLOW_TOOL_SECRET") "extraEnvVars" .extraEnvVars) | nindent 12 }}
             {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" $serviceName) | nindent 12 }}
-            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
-            {{- with .nodeOptions }}
-            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
-            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}			  
