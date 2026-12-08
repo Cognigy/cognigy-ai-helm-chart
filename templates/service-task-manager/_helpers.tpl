@@ -7,6 +7,9 @@ spec:
   activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
   ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
   template:
+    metadata:
+      labels:
+        owner-team: carbon
     spec:
       securityContext:
         {{- toYaml .securityContext | nindent 8 }}

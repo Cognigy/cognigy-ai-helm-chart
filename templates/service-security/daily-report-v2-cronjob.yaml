@@ -10,7 +10,7 @@ metadata:
   name: daily-conversation-reporter-v2
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: boron
+    owner-team: zinc
   annotations:
     "cognigy.com/source-code": "git@github.com:Cognigy/cognigy.git"
     "cognigy.com/source-path": "services/service-security"
@@ -20,12 +20,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: zinc
     spec:
       parallelism: 1
       backoffLimit: {{ .backoffLimit }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: zinc
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}

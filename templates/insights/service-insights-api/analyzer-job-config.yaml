@@ -21,6 +21,7 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
+        owner-team: gold
         app: conversation-analyzer
         job-type: bulk-analysis
         projectId: _PROJECT_ID_
@@ -37,7 +38,7 @@ data:
             job-type: bulk-analysis
         spec:
           restartPolicy: {{ .restartPolicy | default "Never" }}
-          serviceAccountName: {{ $.Values.serviceInsightsApi.serviceAccountName }}
+          serviceAccountName: {{ $.Values.serviceInsightsApi.conversationAnalyzer.jobsServiceAccountName }}
           {{- if .securityContext }}
           securityContext: {{- include "common.tplvalues.render" (dict "value" .securityContext "context" $) | nindent 12 }}
           {{- end }}
@@ -172,6 +173,7 @@ data:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
       labels:
+        owner-team: gold
         app: conversation-analyzer
         job-type: promote-suggested-topic
         projectId: _PROJECT_ID_
@@ -188,7 +190,7 @@ data:
             job-type: promote-suggested-topic
         spec:
           restartPolicy: {{ .restartPolicy | default "Never" }}
-          serviceAccountName: {{ $.Values.serviceInsightsApi.serviceAccountName }}
+          serviceAccountName: {{ $.Values.serviceInsightsApi.conversationAnalyzer.jobsServiceAccountName }}
           {{- if .securityContext }}
           securityContext: {{- include "common.tplvalues.render" (dict "value" .securityContext "context" $) | nindent 12 }}
           {{- end }}

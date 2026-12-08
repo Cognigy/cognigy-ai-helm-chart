@@ -16,6 +16,8 @@ data:
     metadata:
       name: _NAME_
       namespace: {{ $.Release.Namespace | quote }}
+      labels:
+        owner-team: boron
     spec:
       backoffLimit: 0
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}

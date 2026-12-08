@@ -12,7 +12,7 @@ metadata:
   name: service-usage
   namespace: {{ $.Release.Namespace | quote }}
   labels:
-    owner-team: carbon
+    owner-team: zinc
   annotations:
     "cognigy.com/source-code": "git@github.com:Cognigy/service-usage.git"
     "cognigy.com/source-path": "/"
@@ -40,6 +40,9 @@ spec:
     spec:
       {{- if .affinity }}
       affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "common.tplvalues.render" (dict "value" .topologySpreadConstraints "context" $) | nindent 8 }}
       {{- end }}
       {{- if .nodeSelector }}
       nodeSelector:
@@ -133,6 +136,10 @@ spec:
                   name: {{ $billingConsole_secret }}
                   key: api-key
             {{- end }}
+            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
+            {{- with .nodeOptions }}
+            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
@@ -194,7 +201,7 @@ metadata:
   namespace: {{ $.Release.Namespace | quote }}
   labels:
     app: service-usage
-    owner-team: carbon
+    owner-team: zinc
 spec:
   type: ClusterIP
   ports:
