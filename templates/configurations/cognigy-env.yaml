@@ -119,6 +119,13 @@
 {{- $_ := set $config "FEATURE_ENABLE_PROACTIVE_FOLLOWUP" "true" }}
 {{- end }}
 
+{{- if .Values.proactiveLogin.enabled }}
+{{- $_ := required "cognigyEnv.CLIENT_ID_COGNIGY_PROACTIVE is required when proactiveLogin.enabled is true" (index .Values.cognigyEnv "CLIENT_ID_COGNIGY_PROACTIVE") }}
+{{- $_ := required "cognigyEnv.REDIRECT_URI_COGNIGY_PROACTIVE is required when proactiveLogin.enabled is true" (index .Values.cognigyEnv "REDIRECT_URI_COGNIGY_PROACTIVE") }}
+{{- $_ := required "commonSecrets.cognigyProactiveClientSecret.existingSecret is required when proactiveLogin.enabled is true" .Values.commonSecrets.cognigyProactiveClientSecret.existingSecret }}
+{{- $_ := set $config "FEATURE_ENABLE_COGNIGY_PROACTIVE_CLIENT" "true" }}
+{{- end }}
+
 ---
 
 apiVersion: v1

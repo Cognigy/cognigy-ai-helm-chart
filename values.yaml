@@ -750,15 +750,8 @@ commonSecrets:
     ##
     existingSecret: ""
   cognigyProactiveClientSecret:
-    ## Client secret of the Cognigy Proactive OAuth client (used by EngineRoom and Agent). Defaults to a random 64 character alphanumeric string.
-    ## The value must be the same as the client secret configured in AuthenticationService (Cognigy identity provider), so prefer
-    ## "existingSecret" (one value, sealed for both namespaces) over a generated one.
-    ##
-    token: ""
-    ## Optionally provide the name of an existing secret containing the client secret. The secret must contain
-    ## the key "secret" that contains the value of the secret.
-    ##
-    ## NOTE: When it's set the previous parameter "commonSecrets.cognigyProactiveClientSecret.token" is ignored.
+    ## Name of an existing secret (e.g. a SealedSecret) with the key "secret" holding the Proactive OAuth client secret.
+    ## Required when proactiveLogin.enabled is true. It must be the same value as in AuthenticationService.
     ##
     existingSecret: ""
   vgWebappDefaultLoginCredentials:
@@ -981,6 +974,13 @@ llmGateway:
 # When enabled, set the URL env vars below in cognigyEnv and provide OAuth2
 # credentials via commonSecrets.cognigyPaiaOauth2Credentials (or an existingSecret).
 proactiveFollowup:
+  enabled: false
+
+# Proactive Login
+# Enables the confidential Proactive OAuth client (EngineRoom and Agent) via AuthenticationService.
+# When enabled, set CLIENT_ID_COGNIGY_PROACTIVE and REDIRECT_URI_COGNIGY_PROACTIVE in cognigyEnv
+# and commonSecrets.cognigyProactiveClientSecret.existingSecret.
+proactiveLogin:
   enabled: false
 
 ## LLM Gateway subchart values.

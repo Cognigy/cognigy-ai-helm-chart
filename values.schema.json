@@ -194,6 +194,14 @@
 				"enabled": { "type": "boolean" }
 			},
 			"required": ["enabled"]
+		},
+		"proactiveLogin": {
+			"type": "object",
+			"description": "Proactive Login (Proactive OAuth client) feature toggle",
+			"properties": {
+				"enabled": { "type": "boolean" }
+			},
+			"required": ["enabled"]
 		}
 	},
 	"$defs": {
