@@ -1,0 +1,60 @@
+{{- /*
+  Optional external exposure of the service-tracing QUERY port, always behind the
+  auth-gateway ForwardAuth middleware. Honors the service-api IP allowlist
+  (ingress.serviceApi.ipWhiteListMiddleware), like the other service-api ingresses. Off by default (no exposure decision made).
+  The ingest port is never exposed. Fails (instead of rendering nothing) when a prerequisite is missing.
+  Two variants, exactly one renders: this Ingress, or (ingress.gatewayApi.enabled) the HTTPRoute in httproute.yaml.
+*/ -}}
+{{- define "serviceTracing.exposureChecks" -}}
+{{- if not .Values.ingress.enabled }}
+{{- fail "serviceTracing.ingress.enabled requires ingress.enabled=true" }}
+{{- end }}
+{{- if not .Values.serviceApi.serviceAuthGateway.enabled }}
+{{- fail "serviceTracing.ingress.enabled requires serviceApi.serviceAuthGateway.enabled=true: the query API is only exposed behind the auth-gateway ForwardAuth middleware" }}
+{{- end }}
+{{- end -}}
+{{- if and .Values.serviceTracing.enabled .Values.serviceTracing.ingress.enabled (not .Values.ingress.gatewayApi.enabled) }}
+{{- include "serviceTracing.exposureChecks" . }}
+{{- with .Values.serviceTracing.ingress }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: service-tracing
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: xenon
+  annotations:
+    {{- if $.Values.tls.enabled }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    {{- else }}
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    {{- end }}
+    {{- /* The same allowlist the other service-api ingresses honor (ingress.serviceApi.ipWhiteListMiddleware), before ForwardAuth. */}}
+    traefik.ingress.kubernetes.io/router.middlewares: "{{ if $.Values.ingress.serviceApi.ipWhiteListMiddleware.enabled }}{{ $.Release.Namespace }}-ipwhitelistserviceapi@kubernetescrd,{{ end }}{{ $.Release.Namespace }}-auth-gateway-forward-auth@kubernetescrd"
+spec:
+  ingressClassName: traefik
+  {{- if .tls.enabled }}
+  {{- if .tls.existingSecret }}
+  tls:
+    - secretName: {{ .tls.existingSecret | quote }}
+  {{- else }}
+    {{ required "serviceTracing.ingress.tls.existingSecret is required when serviceTracing.ingress.tls.enabled is true" .tls.existingSecret }}
+  {{- end }}
+  {{- else }}
+  {{- include "tlsCertificate.secretName.render" $ | nindent 2 }}
+  {{- end }}
+  rules:
+  - host: {{ required "serviceTracing.ingress.host is required when serviceTracing.ingress.enabled is true" .host | quote }}
+    http:
+      paths:
+      {{- range .paths }}
+      - backend:
+          service:
+            name: service-tracing
+            port:
+              name: query
+        path: {{ . }}
+        pathType: Prefix
+      {{- end }}
+{{- end }}
+{{- end }}

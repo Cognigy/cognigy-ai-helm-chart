@@ -8,6 +8,10 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: {{ $hpa_val.name | quote }}
   namespace: {{ $.Release.Namespace | quote }}
+  {{- with $hpa_val.ownerTeam }}
+  labels:
+    owner-team: {{ . }}
+  {{- end }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -29,6 +33,10 @@ kind: ScaledObject
 metadata:
   name: {{ $hpa_val.name | quote }}
   namespace: {{ $.Release.Namespace | quote }}
+  {{- with $hpa_val.ownerTeam }}
+  labels:
+    owner-team: {{ . }}
+  {{- end }}
   annotations:
     scaledobject.keda.sh/transfer-hpa-ownership: "true"
 spec:

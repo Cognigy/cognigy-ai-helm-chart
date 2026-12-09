@@ -219,3 +219,15 @@ Usage:
 {{- define "cognigy-ai.insights.postgresql.cluster.host" -}}
   {{- include "cognigy-ai.insights.postgresql.host" (dict "context" . "useReadReplica" false) -}}
 {{- end -}}
+
+{{/*
+Returns "true" when service-insights-api sits behind the auth-gateway forward-auth middleware,
+empty string otherwise. Requires the opt-in plus everything the auth-gateway-forward-auth
+Middleware itself needs (templates/middleware/authGateway.yaml); without that Middleware the
+routes would reference an object that does not exist.
+Usage:
+{{- if include "cognigy-ai.insights.api.authGateway.enabled" $ }}
+*/}}
+{{- define "cognigy-ai.insights.api.authGateway.enabled" -}}
+  {{- if and .Values.serviceInsightsApi.authGateway.enabled .Values.serviceApi.serviceAuthGateway.enabled .Values.ingress.enabled (eq .Values.ingress.ingresController "traefik") -}}true{{- end -}}
+{{- end -}}

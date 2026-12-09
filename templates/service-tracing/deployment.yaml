@@ -1,0 +1,204 @@
+{{- if .Values.serviceTracing.enabled }}
+{{- /*
+  The chart manages these pod variables; an extraEnvVars entry for one of them would silently override the chart-managed value
+  (the environment wins over the shared config file as well): the four ports, AUTH_MODE and the gateway key path (service
+  defaults, never rendered), the secrets, NODE_ENV and the identity variables. The service's application settings are plain
+  cognigyEnv keys and are not managed here; other service variables (for example INGEST_LOG_INTERVAL_MS) stay available through
+  extraEnvVars.
+*/ -}}
+{{- $managedEnv := list "INGEST_PORT" "QUERY_PORT" "HEALTH_PORT" "METRICS_PORT" "AUTH_MODE" "GATEWAY_PUBLIC_KEY_PATH" "AUTH_GATEWAY_JWT_PUBLIC_KEY_PATH_AND_FILENAME" "NODE_ENV" "POD_NAME" "POD_NAMESPACE" "OWNER_DEPLOYMENT" "MONGO_URI" "MONGO_URI_FILE" "SERVICE_TRACING_INGEST_TOKEN" "SERVICE_TRACING_INGEST_TOKEN_FILE" "SERVICE_TRACING_INGEST_TOKEN_PREVIOUS" "SERVICE_TRACING_INGEST_TOKEN_PREVIOUS_FILE" | sortAlpha }}
+{{- range ($.Values.serviceTracing.extraEnvVars | default list) }}
+{{- if and (kindIs "map" .) (has .name $managedEnv) }}
+{{- fail (printf "serviceTracing.extraEnvVars must not set %s: it is managed by the chart (the environment would override it); managed: %s" .name (join ", " $managedEnv)) }}
+{{- end }}
+{{- end }}
+{{- $image := $.Values.serviceTracing.image | default "" }}
+{{- if or (eq $image "") (hasSuffix ":release-pending" $image) (not (contains ":" $image)) }}
+{{- fail "serviceTracing.image is empty or still the placeholder (release-pending): set serviceTracing.image to a real service-tracing image reference including its tag before enabling the service" }}
+{{- end }}
+{{- if not (or $.Values.dbConnectionString.services.serviceTracing.enabled $.Values.dbConnectionString.services.serviceTracing.auth.existingSecret) }}
+{{- fail "service-tracing has no MongoDB connection secret: set dbConnectionString.services.serviceTracing.enabled=true (db-init creates the user and secret) or dbConnectionString.services.serviceTracing.auth.existingSecret (secret with key connection-string)" }}
+{{- end }}
+{{- $shutdownGraceMs := int64 (index $.Values.cognigyEnv "SHUTDOWN_GRACE_MS" | default "10000") }}
+{{- if ge $shutdownGraceMs (mul (int64 $.Values.serviceTracing.terminationGracePeriodSeconds) 1000) }}
+{{- fail "cognigyEnv.SHUTDOWN_GRACE_MS must be lower than serviceTracing.terminationGracePeriodSeconds * 1000, otherwise the pod is killed before in-flight requests finish" }}
+{{- end }}
+{{- $serviceTracing_dbSecret := include "common.secretName.render" ( dict "existingSecret" $.Values.dbConnectionString.services.serviceTracing.auth.existingSecret "defaultSecret" (printf "cognigy-%s" $.Values.dbConnectionString.services.serviceTracing.serviceName)) }}
+{{- $ingestTokenSecret := include "common.secretName.render" ( dict "existingSecret" $.Values.serviceTracing.ingestToken.existingSecret "defaultSecret" "cognigy-service-tracing-ingest-token") }}
+{{- /*
+  The ingest-token Secret is not created by this chart (a sealed secret or other external mechanism provides it), and a
+  missing Secret leaves the pod in ContainerCreating (FailedMount) with no hint at install time. Fail the render instead.
+  The check only runs with a live cluster: `lookup` returns nothing under `helm template`, dry-runs and CI renders, so it is
+  skipped when even the release namespace cannot be looked up (also when the caller may not read namespaces).
+*/ -}}
+{{- if lookup "v1" "Namespace" "" $.Release.Namespace }}
+{{- $ingestTokenObj := lookup "v1" "Secret" $.Release.Namespace $ingestTokenSecret }}
+{{- if not $ingestTokenObj }}
+{{- fail (printf "service-tracing ingest token Secret %q not found in namespace %q: create it (key %q) or set serviceTracing.ingestToken.existingSecret before enabling the service" $ingestTokenSecret $.Release.Namespace $.Values.serviceTracing.ingestToken.key) }}
+{{- end }}
+{{- if not (hasKey ($ingestTokenObj.data | default dict) $.Values.serviceTracing.ingestToken.key) }}
+{{- fail (printf "service-tracing ingest token Secret %q has no key %q (serviceTracing.ingestToken.key)" $ingestTokenSecret $.Values.serviceTracing.ingestToken.key) }}
+{{- end }}
+{{- end }}
+{{- $jwtPublicKey := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.authGatewayKeyPair.existingPublicKeySecret "defaultSecret" "auth-gateway-public-key") }}
+{{- with .Values.serviceTracing }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-tracing
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: xenon
+  annotations:
+    "cognigy.com/source-code": "git@github.com:Cognigy/cognigy.git"
+spec:
+  selector:
+    matchLabels:
+      app: service-tracing
+  {{- if not (and ($.Values.hpa.enabled) ($.Values.hpa.removeReplicas) ($.Values.hpa.services.serviceTracing.enabled)) }}
+  replicas: {{ .replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: service-tracing
+      annotations:
+        checksum/secret: {{ if not (lookup "v1" "Secret" $.Release.Namespace $serviceTracing_dbSecret) }}{{ $serviceTracing_dbSecret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $serviceTracing_dbSecret).data | sha256sum }}{{ end }}
+        checksum/ingest-token: {{ if not (lookup "v1" "Secret" $.Release.Namespace $ingestTokenSecret) }}{{ $ingestTokenSecret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $ingestTokenSecret).data | sha256sum }}{{ end }}
+        checksum/jwtPublicKey: {{ if not (lookup "v1" "Secret" $.Release.Namespace $jwtPublicKey) }}{{ $jwtPublicKey | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $jwtPublicKey).data | sha256sum }}{{ end }}
+        {{- if $.Values.cognigyCommonPodAnnotations }}
+        {{- include "common.tplvalues.render" (dict "value" $.Values.cognigyCommonPodAnnotations "context" $) | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" "service-tracing" "context" $) }}
+      # No Kubernetes service-link variables (<SERVICE>_PORT, <SERVICE>_SERVICE_HOST, ...): the environment wins over the shared
+      # config file, so a link variable named like a service setting would silently shadow it.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .terminationGracePeriodSeconds }}
+      {{- if .affinity }}
+      affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if or (.nodeSelector) (and ($.Values.hpa.enabled) ($.Values.hpa.useHpaNodeSelector) ($.Values.hpa.services.serviceTracing.enabled)) }}
+      nodeSelector:
+        {{- if .nodeSelector }}
+        {{- include "common.tplvalues.render" (dict "value" .nodeSelector "context" $) | nindent 8 }}
+        {{- end }}
+        {{- if and ($.Values.hpa.enabled) ($.Values.hpa.useHpaNodeSelector) ($.Values.hpa.services.serviceTracing.enabled) }}
+        {{- include "common.tplvalues.render" (dict "value" $.Values.hpa.hpaNodeSelector "context" $) | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- if or (.tolerations) (and ($.Values.hpa.enabled) ($.Values.hpa.useHpaTolerations) ($.Values.hpa.services.serviceTracing.enabled)) }}
+      tolerations:
+        {{- if .tolerations }}
+        {{- include "common.tplvalues.render" (dict "value" .tolerations "context" $) | nindent 8 }}
+        {{- end }}
+        {{- if and ($.Values.hpa.enabled) ($.Values.hpa.useHpaTolerations) ($.Values.hpa.services.serviceTracing.enabled) }}
+        {{- include "common.tplvalues.render" (dict "value" $.Values.hpa.hpaTolerations "context" $) | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- if .priorityClassName }}
+      priorityClassName: {{ .priorityClassName }}
+      {{- end }}
+      containers:
+        - name: service-tracing
+          image: {{ include "common.image.render" (dict "global" $.Values.global "image" .image) }}
+          resources: {{- toYaml .resources | nindent 12 }}
+          # Fixed ports, like the other services: they are the service's built-in defaults (INGEST_PORT 4318, QUERY_PORT 8080,
+          # HEALTH_PORT 8081, METRICS_PORT 8002), so the chart sets no port variables. Keep service.yaml, networkpolicy.yaml and
+          # httproute.yaml in step when the service's defaults ever change.
+          ports:
+            - name: ingest
+              containerPort: 4318
+            - name: query
+              containerPort: 8080
+            - name: health
+              containerPort: 8081
+            - name: metrics
+              containerPort: 8002
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          env:
+            # NODE_ENV=production is mandatory: it enables /metrics and activates the
+            # guard that refuses AUTH_MODE=none in deployed environments. It stays an environment variable
+            # (libraries read it); the service's application settings are cognigyEnv keys (shared cognigy-env-reloadable).
+            - name: NODE_ENV
+              value: "production"
+            # The connection string and the ingest tokens are mounted files at the service's default paths
+            # (no secret is an environment variable).
+            {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" "service-tracing") | nindent 12 }}
+            - name: COGNIGY_AI_RELEASE_VERSION
+              value: {{ $.Chart.AppVersion | quote }}
+            {{- with .nodeOptions }}
+            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
+            {{- if .extraEnvVars }}
+            {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            {{- include "cognigy-common.reloadableConfig.volumeMount" (dict) | nindent 12 }}
+            - name: auth-gateway-public-key
+              mountPath: /var/run/secrets/internal-auth-gateway-jwt-public-key.pem
+              subPath: internal-auth-gateway-jwt-public-key.pem
+            - name: mongodb-connection-string
+              mountPath: /var/run/secrets/mongodbConnectionString
+              subPath: mongodbConnectionString
+            - name: ingest-token
+              mountPath: /var/run/secrets/service-tracing-ingest-token
+              readOnly: true
+            - name: ingest-token-previous
+              mountPath: /var/run/secrets/service-tracing-ingest-token-previous
+              readOnly: true
+      volumes:
+        {{- include "cognigy-common.reloadableConfig.volume" (dict) | nindent 8 }}
+        - name: auth-gateway-public-key
+          secret:
+            secretName: {{ $jwtPublicKey }}
+            defaultMode: 420
+        - name: mongodb-connection-string
+          secret:
+            secretName: {{ $serviceTracing_dbSecret }}
+            items:
+              - key: connection-string
+                path: mongodbConnectionString
+        - name: ingest-token
+          secret:
+            secretName: {{ $ingestTokenSecret }}
+            items:
+              - key: {{ .ingestToken.key | quote }}
+                path: token
+        # Optional: without a previous token (no rotation in progress) the directory stays empty.
+        - name: ingest-token-previous
+          secret:
+            secretName: {{ $ingestTokenSecret }}
+            optional: true
+            items:
+              - key: {{ .ingestToken.previousKey | quote }}
+                path: token
+      {{- include "image.pullSecretsCognigy" $ | nindent 6 }}
+      securityContext:
+        {{- toYaml .securityContext | nindent 8 }}
+{{- end }}
+{{- end }}

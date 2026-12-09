@@ -3,7 +3,12 @@
 {{- $cognigyLiveAgentCredentials_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.cognigyLiveAgent.existingSecret "defaultSecret" "cognigy-live-agent-credentials") }}
 {{- $cognigyServiceEndpointApiAccessToken_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyServiceEndpointApiAccessToken.existingSecret "defaultSecret" "cognigy-service-endpoint-api-access-token") }}
 {{- $globalAzureDocumentIntelligenceEnabled := and $.Values.knowledgeSearch.enabled $.Values.knowledgeSearch.globalAzureDocumentIntelligenceConfig.enabled | default "false" | quote }}
+{{- $serviceName := "service-ui" }}
 {{- with .Values.serviceUi }}
+{{- $rollout := .rollout | default dict }}
+{{- $drainSeconds := ternary $rollout.drainSeconds 10 (hasKey $rollout "drainSeconds") }}
+---
+{{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "ownerTeam" "boron" "context" $) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -20,10 +25,17 @@ spec:
     matchLabels:
       app: service-ui
   replicas: {{ .replicaCount }}
+  # Each pod only has its own build's hashed assets, so old and new versions must not serve one
+  # browser for long: start every new pod before any old one goes (one switch-over).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ ternary $rollout.maxSurge "100%" (hasKey $rollout "maxSurge") }}
+      maxUnavailable: {{ ternary $rollout.maxUnavailable 0 (hasKey $rollout "maxUnavailable") }}
+  minReadySeconds: {{ ternary $rollout.minReadySeconds 10 (hasKey $rollout "minReadySeconds") }}
   template:
     metadata:
       annotations:
-        checksum/cognigy-env: {{ include (print $.Template.BasePath "/configurations/cognigy-env.yaml") $ | sha256sum }}
         checksum/cognigy-oauth-client-secret: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyOauthClient_secret) }}{{ $cognigyOauthClient_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyOauthClient_secret).data | sha256sum }}{{ end }}
         checksum/cognigy-voicegateway-client-secret: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyVoicegatewayClient_secret) }}{{ $cognigyVoicegatewayClient_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyVoicegatewayClient_secret).data | sha256sum }}{{ end }}
         checksum/cognigy-live-agent-credentials: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyLiveAgentCredentials_secret) }}{{ $cognigyLiveAgentCredentials_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyLiveAgentCredentials_secret).data | sha256sum }}{{ end }}
@@ -40,6 +52,9 @@ spec:
       {{- if .affinity }}
       affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" $) | nindent 8 }}
       {{- end }}
+      {{- if .topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "common.tplvalues.render" (dict "value" .topologySpreadConstraints "context" $) | nindent 8 }}
+      {{- end }}
       {{- if .nodeSelector }}
       nodeSelector: {{- include "common.tplvalues.render" (dict "value" .nodeSelector "context" $) | nindent 8 }}
       {{- end }}
@@ -49,17 +64,22 @@ spec:
       {{- if .priorityClassName }}
       priorityClassName: {{ .priorityClassName }}
       {{- end }}
+      terminationGracePeriodSeconds: {{ add $drainSeconds 20 }}
       containers:
         - name: service-ui
           image: {{ include "common.image.render" (dict "global" $.Values.global "image" .image) }}
+          # A stopping pod keeps serving while Traefik takes it out of rotation, so browsers pinned
+          # to it (sticky sessions) move to a new pod instead of getting a 502/504.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ $drainSeconds }}
           resources: {{- toYaml .resources | nindent 12 }}
           ports:
             - name: metrics
               containerPort: 8002
-          envFrom:
-            - configMapRef:
-                name: cognigy-env
           env:
+            {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 12 }}
             - name: HOST_VALIDATION_WHITELIST
               {{- if $.Values.ingress.serviceUi.customServiceUrl }}
               value: {{ printf "%s,%s" $.Values.ingress.serviceUi.host $.Values.ingress.serviceUi.customServiceUrl | quote }}
@@ -71,6 +91,10 @@ spec:
               value: {{ $.Values.niceCXOne.enabled | quote }}
             - name: CXONE_BASE_URL
               value: {{ $.Values.niceCXOne.cxoneBaseUrl | quote }}
+            {{- end }}
+            {{- if (($.Values.niceCXOne).webhookEndpoint).enabled }}
+            - name: FEATURE_ENABLE_NICE_CXONE_WEBHOOK_ENDPOINT
+              value: "true"
             {{- end }}
             - name: COGNIGY_AI_RELEASE_VERSION
               value: {{ $.Chart.AppVersion | quote }}
@@ -112,27 +136,26 @@ spec:
             - name: LOG_REDACTION_ENABLED
               value: "true"
             {{- end }}
+            {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" $serviceName) | nindent 12 }}
+            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
+            {{- with .nodeOptions }}
+            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
           volumeMounts:
-            {{- if $.Values.commonConfigs.cognigyRollout }}
-            - name: cognigy-rollout
-              mountPath: /config/rollout
-            {{- end }}
+            {{- include "cognigy-common.reloadableConfig.volumeMount" (dict) | nindent 12 }}
             {{- if .extraVolumeMounts }}
             {{- include "common.tplvalues.render" ( dict "value" .extraVolumeMounts "context" $ ) | nindent 12 }}
             {{- end }}
       volumes:
-        {{- if $.Values.commonConfigs.cognigyRollout }}
-        - name: cognigy-rollout
-          configMap:
-            name: cognigy-rollout
-        {{- end }}
+        {{- include "cognigy-common.reloadableConfig.volume" (dict) | nindent 8 }}
         {{- if .extraVolumes }}
         {{- include "common.tplvalues.render" ( dict "value" .extraVolumes "context" $ ) | nindent 8 }}
         {{- end }}
       {{- include "image.pullSecretsCognigy" $ | nindent 6 }}
+      serviceAccountName: {{ include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" $serviceName "context" $) }}
       securityContext:
         {{- toYaml .securityContext | nindent 8 }}
 {{- end }}

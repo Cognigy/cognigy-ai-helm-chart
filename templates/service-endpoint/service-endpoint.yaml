@@ -1,18 +1,20 @@
+{{- $cognigyConnectionFieldsEncryptionKey_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyConnectionFieldsEncryptionKey.existingSecret "defaultSecret" "cognigy-connection-fields-encryption-key") }}
 {{- $cognigyServiceEndpointApiAccessToken_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyServiceEndpointApiAccessToken.existingSecret "defaultSecret" "cognigy-service-endpoint-api-access-token") }}
 {{- $cognigyFacebook_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyFacebook.existingSecret "defaultSecret" "cognigy-facebook") }}
 {{- $cognigyRceCredentials_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyRceCredentials.existingSecret "defaultSecret" "cognigy-rce-credentials") }}
 {{- $cognigyJwt_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyJwt.existingSecret "defaultSecret" "cognigy-jwt") }}
-{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" "cognigy-rabbitmq") }}
+{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" $.Values.rabbitmq.defaultSecret) }}
 {{- $redisHa_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.redisHa.auth.existingSecret "defaultSecret" "cognigy-redis-password") }}
 {{- $redisPersistentHa_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.redisPersistentHa.auth.existingSecret "defaultSecret" "cognigy-redis-persistent-password") }}
 {{- $cognigyInsightsCollectorApiKey_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyInsightsCollectorApiKey.existingSecret "defaultSecret" "cognigy-insights-collector-api-key") }}
 {{- $cognigyLiveAgentCredentials_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.cognigyLiveAgent.existingSecret "defaultSecret" "cognigy-live-agent-credentials") }}
 {{- $agentAssistBackendApiAccessToken_secret := include "agentAssistCredentials.secretName.render" $ }}
 {{- $cognigyNatsInternal_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.natsInternal.natsInternalCredentials.existingSecret "defaultSecret" "cognigy-nats-internal") }}
+{{- $cognigyA2aContextIdSecret_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.commonSecrets.cognigyA2aContextIdSecret.existingSecret "defaultSecret" "cognigy-a2a-context-id-secret") }}
 {{- $serviceName := "service-endpoint" }}
 {{- with .Values.serviceEndpoint }}
 ---
-{{ include "cognigy-ai.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "ownerTeam" "dubnium" "context" $) }}
+{{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" $serviceName "ownerTeam" "dubnium" "context" $) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -35,12 +37,17 @@ spec:
         app: {{ $serviceName }}
       annotations:
         checksum/rabbitmq: {{ if not (lookup "v1" "Secret" $.Release.Namespace $statefulRabbitMq_secret) }}{{ $statefulRabbitMq_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $statefulRabbitMq_secret).data | sha256sum }}{{ end }}
+        {{- if or $.Values.commonSecrets.cognigyConnectionFieldsEncryptionKey.existingSecret $.Values.commonSecrets.cognigyConnectionFieldsEncryptionKey.token }}
+        checksum/cognigy-connection-fields-encryption-key: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyConnectionFieldsEncryptionKey_secret) }}{{ $cognigyConnectionFieldsEncryptionKey_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyConnectionFieldsEncryptionKey_secret).data | sha256sum }}{{ end }}
+        {{- end }}
         checksum/redis: {{ if not (lookup "v1" "Secret" $.Release.Namespace $redisHa_secret) }}{{ $redisHa_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $redisHa_secret).data | sha256sum }}{{ end }}
         checksum/redis-persistent: {{ if not (lookup "v1" "Secret" $.Release.Namespace $redisPersistentHa_secret) }}{{ $redisPersistentHa_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $redisPersistentHa_secret).data | sha256sum }}{{ end }}
         checksum/secret: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyServiceEndpointApiAccessToken_secret) }}{{ $cognigyServiceEndpointApiAccessToken_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyServiceEndpointApiAccessToken_secret).data | sha256sum }}{{ end }}
         checksum/cognigy-jwt: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyJwt_secret) }}{{ $cognigyJwt_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyJwt_secret).data | sha256sum }}{{ end }}
         checksum/insights-collector-api-key: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyInsightsCollectorApiKey_secret) }}{{ $cognigyInsightsCollectorApiKey_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyInsightsCollectorApiKey_secret).data | sha256sum }}{{ end }}
         checksum/cognigy-live-agent-credentials: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyLiveAgentCredentials_secret) }}{{ $cognigyLiveAgentCredentials_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyLiveAgentCredentials_secret).data | sha256sum }}{{ end }}
+        {{- include "cognigy-ai.v2v.secretChecksum" $ | nindent 8 }}
+        checksum/cognigy-a2a-context-id-secret: {{ if not (lookup "v1" "Secret" $.Release.Namespace $cognigyA2aContextIdSecret_secret) }}{{ $cognigyA2aContextIdSecret_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $cognigyA2aContextIdSecret_secret).data | sha256sum }}{{ end }}
         {{- if $.Values.cognigyAgentAssist.enabled }}
         checksum/cognigy-agent-assist-credentials: {{ if not (lookup "v1" "Secret" $.Release.Namespace $agentAssistBackendApiAccessToken_secret) }}{{ $agentAssistBackendApiAccessToken_secret | sha256sum }}{{ else }}{{ toYaml (lookup "v1" "Secret" $.Release.Namespace $agentAssistBackendApiAccessToken_secret).data | sha256sum }}{{ end }}
         {{- end }}
@@ -53,6 +60,9 @@ spec:
     spec:
       {{- if .affinity }}
       affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "common.tplvalues.render" (dict "value" .topologySpreadConstraints "context" $) | nindent 8 }}
       {{- end }}
       {{- if .nodeSelector }}
       nodeSelector: {{- include "common.tplvalues.render" (dict "value" .nodeSelector "context" $) | nindent 8 }}
@@ -71,6 +81,14 @@ spec:
             - name: metrics
               containerPort: 8002
           env:
+            {{- if or $.Values.commonSecrets.cognigyConnectionFieldsEncryptionKey.existingSecret $.Values.commonSecrets.cognigyConnectionFieldsEncryptionKey.token }}
+            - name: CONNECTION_FIELDS_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $cognigyConnectionFieldsEncryptionKey_secret }}
+                  key: key
+            {{- end }}
+            {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 12 }}
             {{- include "cognigy-ai.common.nodeEnv.render" (dict "context" $) | nindent 12 }}
             - name: FB_VERIFY_TOKEN
               valueFrom:
@@ -99,6 +117,18 @@ spec:
                   name: {{ $agentAssistBackendApiAccessToken_secret }}
                   key: api-access-token
             {{- end }}
+            - name: A2A_CONTEXT_ID_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $cognigyA2aContextIdSecret_secret }}
+                  key: secret
+                  optional: true
+            - name: A2A_CONTEXT_ID_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $cognigyA2aContextIdSecret_secret }}
+                  key: secret-previous
+                  optional: true
             - name: SERVICE_ENDPOINT_API_ACCESS_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -127,6 +157,12 @@ spec:
               value: {{ $.Values.tracing.environment | quote }}
             - name: COGNIGY_AI_RELEASE_VERSION
               value: {{ $.Chart.AppVersion | quote }}
+            {{- if (($.Values.niceCXOne).webhookEndpoint).enabled }}
+            - name: FEATURE_ENABLE_NICE_CXONE_WEBHOOK_ENDPOINT
+              value: "true"
+            - name: CXONE_BASE_URL
+              value: {{ $.Values.niceCXOne.cxoneBaseUrl | quote }}
+            {{- end }}
             - name: SYSTEM_SPEECH_CREDENTIAL_LABEL
               value: {{ $.Values.sharedSpeechCredentials.label | quote }}
             - name: FEATURE_ENABLE_SHARED_SPEECH_CREDENTIALS
@@ -137,16 +173,12 @@ spec:
             - name: LOG_REDACTION_ENABLED
               value: "true"
             {{- end }}
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            - name: POD_NAMESPACE
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.namespace
-            - name: OWNER_DEPLOYMENT
-              value: {{ $serviceName | quote }}
+            {{- include "cognigy-ai.v2v.secretEnv" (dict "context" $ "keys" (list "V2V_BRIDGE_API_KEY" "V2V_CALLBACK_SECRET" "V2V_FLOW_TOOL_SECRET") "extraEnvVars" .extraEnvVars) | nindent 12 }}
+            {{- include "cognigy-common.reloadableConfig.identityEnvs" (dict "serviceName" $serviceName) | nindent 12 }}
+            # Set NODE_OPTIONS via nodeOptions only, never also in extraEnvVars: duplicate env names break Helm upgrades
+            {{- with .nodeOptions }}
+            {{- include "cognigy-ai.common.nodeOptions.render" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
             {{- if .extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .extraEnvVars "context" $) | nindent 12 }}
             {{- end }}			  
@@ -168,9 +200,7 @@ spec:
               mountPath: /var/run/secrets/natsInternalPassword
               subPath: natsInternalPassword
             {{- end }}
-            - name: cognigy-env-reloadable
-              mountPath: /config/env
-              readOnly: true
+            {{- include "cognigy-common.reloadableConfig.volumeMount" (dict) | nindent 12 }}
           startupProbe:
             httpGet:
               path: /health/startup
@@ -210,14 +240,9 @@ spec:
               - key: password
                 path: natsInternalPassword
         {{- end }}
-        - name: cognigy-env-reloadable
-          configMap:
-            name: cognigy-env-reloadable
-            items:
-              - key: cognigy.yaml
-                path: cognigy.yaml
+        {{- include "cognigy-common.reloadableConfig.volume" (dict) | nindent 8 }}
       {{- include "image.pullSecretsCognigy" $ | nindent 6 }}
-      serviceAccountName: {{ include "cognigy-ai.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" $serviceName "context" $) }}
+      serviceAccountName: {{ include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" $serviceName "context" $) }}
       securityContext:
         {{- toYaml .securityContext | nindent 8 }}
 {{- end }}

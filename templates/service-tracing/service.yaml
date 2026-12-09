@@ -1,0 +1,35 @@
+{{- if .Values.serviceTracing.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-tracing
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    app: service-tracing
+    owner-team: xenon
+  annotations:
+    {{- if .Values.service.serviceTracing.annotations }}
+      {{- toYaml .Values.service.serviceTracing.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  ports:
+    # OTLP/HTTP ingest (Alloy): http://service-tracing.<namespace>.svc.cluster.local:<ingest>
+    - name: ingest
+      port: 4318
+      targetPort: ingest
+      protocol: TCP
+    - name: query
+      port: 8080
+      targetPort: query
+      protocol: TCP
+    - name: health
+      port: 8081
+      targetPort: health
+      protocol: TCP
+    - name: metrics
+      port: 8002
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    app: service-tracing
+{{- end }}

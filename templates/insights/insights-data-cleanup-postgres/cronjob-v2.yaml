@@ -19,12 +19,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: gold
     spec:
       parallelism: {{ .parallelism }}
       backoffLimit: {{ .backoffLimit }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: gold
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -154,6 +160,7 @@ spec:
                   \echo '--- Data cleanup completed ---'
                 EOSQL
               env:
+                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
               - name: INSIGHTS_POSTGRES_DB_HOST
                 value: {{ include "cognigy-ai.insights.postgresql.primary.host" $ | quote }}
               - name: INSIGHTS_POSTGRES_DB

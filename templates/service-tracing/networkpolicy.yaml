@@ -1,0 +1,90 @@
+{{- define "serviceTracing.selectorNonEmpty" -}}
+{{- if and (kindIs "map" .) (or (and (kindIs "map" .matchLabels) .matchLabels) (and (kindIs "slice" .matchExpressions) .matchExpressions)) -}}true{{- end -}}
+{{- end -}}
+{{- if and .Values.serviceTracing.enabled .Values.serviceTracing.networkPolicy.enabled }}
+{{- with .Values.serviceTracing }}
+{{- $alloy := (.networkPolicy).alloy | default dict }}
+{{- /* An empty selector would open the ingest port to every pod: refuse. */ -}}
+{{- if not (and (include "serviceTracing.selectorNonEmpty" $alloy.namespaceSelector) (include "serviceTracing.selectorNonEmpty" $alloy.podSelector)) }}
+{{- fail "serviceTracing.networkPolicy.alloy.namespaceSelector and .podSelector must both have non-empty matchLabels or matchExpressions: an empty selector would expose the ingest port to all pods (or set serviceTracing.networkPolicy.enabled=false)" }}
+{{- end }}
+#
+# Like the service-analytics-collector policy it only restricts its own pods. Unlike that one it limits ingress only
+# (egress stays open) and applies whenever the service is enabled.
+#   ingest : only the Alloy collector pods (namespaceSelector AND podSelector in one peer)
+#   query  : pods of the release namespace (ingress controller, service-api, ...) plus optional extras
+#   health : same peers as query
+#   metrics: the Prometheus namespace (podMonitors.namespace, else the release namespace)
+#
+# Istio ambient (serviceTracing.networkPolicy.istioAmbient, off by default, set it when the release namespace is
+# labelled istio.io/dataplane-mode=ambient; as in the service-analytics-collector policy): two more rules are rendered.
+#   - kubelet probes are rewritten by ambient to the link-local source 169.254.7.127 and carry no pod identity, so a
+#     policy that filters by source must allow that address on the health port, or the probes fail and pods are killed.
+#     Without ambient the probes come from the node and need no exception.
+#   - in-mesh traffic reaches the pod tunnelled over HBONE on TCP 15008. The rule has no `from:` on purpose: 15008 is not
+#     the security boundary (the caller needs a mesh mTLS identity to complete the handshake), and narrowing it by
+#     source risks breaking mesh traffic (see the fleet's common/istio/README.md). Because NetworkPolicy cannot tell the
+#     ports inside the tunnel apart, the per-port split above is not enforced for in-mesh peers; it still applies to
+#     plain (non-mesh) traffic.
+# Unverified on a live cluster.
+#
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: service-tracing
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: xenon
+spec:
+  podSelector:
+    matchLabels:
+      app: service-tracing
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            {{- toYaml .networkPolicy.alloy.namespaceSelector | nindent 12 }}
+          podSelector:
+            {{- toYaml .networkPolicy.alloy.podSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: 4318
+    - from:
+        - podSelector: {}
+        {{- with .networkPolicy.query.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8081
+    {{- if .networkPolicy.istioAmbient }}
+    # Istio ambient rewrites kubelet probes to this source address; without it the probes are blocked.
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 8081
+    # HBONE: no `from:` on purpose, see the header comment.
+    - ports:
+        - protocol: TCP
+          port: 15008
+    {{- end }}
+    - from:
+        {{- if .networkPolicy.metrics.from }}
+        {{- toYaml .networkPolicy.metrics.from | nindent 8 }}
+        {{- else if $.Values.podMonitors.namespace }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.podMonitors.namespace | quote }}
+        {{- else }}
+        - podSelector: {}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 8002
+{{- end }}
+{{- end }}

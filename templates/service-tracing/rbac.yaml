@@ -1,0 +1,4 @@
+{{- if .Values.serviceTracing.enabled }}
+{{- /* ServiceAccount, Role and RoleBinding the reloadable-config restart coordinator needs: get/patch on this Deployment only. */ -}}
+{{ include "cognigy-common.reloadableConfig.restartCoordinator.rbac" (dict "serviceName" "service-tracing" "ownerTeam" "xenon" "context" $) }}
+{{- end }}

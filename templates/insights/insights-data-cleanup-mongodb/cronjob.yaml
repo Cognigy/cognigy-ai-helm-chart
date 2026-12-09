@@ -19,12 +19,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: gold
     spec:
       parallelism: {{ .parallelism }}
       backoffLimit: {{ .backoffLimit }}
       activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: gold
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -72,6 +78,7 @@ spec:
                 --eval 'const deleteQueriesConversations = deleteConversationRecords.map(doc => {doc.timestamp = {$lte: doc.requestedAt}; delete doc.requestedAt; if (doc.contactIds) {const hashedIds = doc.contactIds.map(id => hashMd5(id)); doc.contactId = {$in: [...doc.contactIds, ...hashedIds]}; delete doc.contactIds;}; if (doc.projectIds) {doc.projectId = Array.isArray(doc.projectIds) ? {$in: doc.projectIds} : doc.projectIds; delete doc.projectIds;}; return doc; })' \
                 --eval 'if (deleteQueriesConversations.length) { print("Deleting conversations data"); printjson(db.conversations.deleteMany({$or: deleteQueriesConversations})); }'
               env:
+                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
                 - name: INSIGHTS_COLLECTOR_CONNECTION_STRING
                   valueFrom:
                     secretKeyRef:

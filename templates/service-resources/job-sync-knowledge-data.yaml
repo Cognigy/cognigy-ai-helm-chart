@@ -1,6 +1,6 @@
 {{- if and (.Values.jobSyncKnowledgeData.enabled) (.Values.knowledgeSearch.enabled) }}
 {{- $serviceResources_dbSecret := include "common.secretName.render" ( dict "existingSecret" $.Values.dbConnectionString.services.serviceResources.auth.existingSecret "defaultSecret" (printf "cognigy-%s" $.Values.dbConnectionString.services.serviceResources.serviceName)) }}
-{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" "cognigy-rabbitmq") }}
+{{- $statefulRabbitMq_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.statefulRabbitMq.auth.existingSecret "defaultSecret" $.Values.rabbitmq.defaultSecret) }}
 {{- $redisHa_secret := include "common.secretName.render" ( dict "existingSecret" $.Values.redisHa.auth.existingSecret "defaultSecret" "cognigy-redis-password") }}
 {{- with .Values.jobSyncKnowledgeData }}
 ---
@@ -19,12 +19,18 @@ spec:
   successfulJobsHistoryLimit: {{ .successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .failedJobsHistoryLimit }}
   jobTemplate:
+    metadata:
+      labels:
+        owner-team: carbon
     spec:
       backoffLimit: {{ .backoffLimit }}
       parallelism: {{ .parallelism }}
       activeDeadlineSeconds: {{ .jobActiveDeadlineSeconds }}
       ttlSecondsAfterFinished: {{ .jobTtlSecondsAfterFinished }}
       template:
+        metadata:
+          labels:
+            owner-team: carbon
         spec:
           securityContext:
             {{- toYaml .securityContext | nindent 12 }}
@@ -46,6 +52,7 @@ spec:
               image: {{ include "common.image.render" (dict "global" $.Values.global "image" .image) }}
               resources: {{- toYaml .resources | nindent 16 }}
               env:
+                {{- include "cognigy-common.telemetry.otel.env" (dict "context" $) | nindent 16 }}
                 - name: REDIS_ENABLE_RECONNECT
                   value: "true"
                 - name: RABBITMQ_ENABLE_RECONNECT

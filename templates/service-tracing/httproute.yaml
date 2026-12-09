@@ -1,0 +1,44 @@
+{{- /*
+  Gateway API variant of ingress.yaml: exposes the service-tracing QUERY port (never the ingest port) behind the
+  auth-gateway ForwardAuth middleware, honoring the service-api IP allowlist. Renders instead of the Ingress when
+  ingress.gatewayApi.enabled is set. Off by default (serviceTracing.ingress.enabled).
+  The route attaches to the `api` Gateway, which owns the host (ingress.serviceApi.host) and TLS, so
+  serviceTracing.ingress.host and .tls only apply to the Ingress variant.
+*/ -}}
+{{- if and .Values.serviceTracing.enabled .Values.serviceTracing.ingress.enabled .Values.ingress.gatewayApi.enabled }}
+{{- include "serviceTracing.exposureChecks" . }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: service-tracing
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: xenon
+spec:
+  parentRefs:
+    - name: api
+  rules:
+    - matches:
+        {{- range .Values.serviceTracing.ingress.paths }}
+        - path:
+            type: PathPrefix
+            value: {{ . }}
+        {{- end }}
+      # Filters are applied in the listed order: allowlist first, then ForwardAuth
+      filters:
+        {{- if .Values.ingress.serviceApi.ipWhiteListMiddleware.enabled }}
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: ipwhitelistserviceapi
+        {{- end }}
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: auth-gateway-forward-auth
+      backendRefs:
+        - name: service-tracing
+          port: 8080
+{{- end }}

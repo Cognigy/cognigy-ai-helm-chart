@@ -1,0 +1,43 @@
+{{- /*
+AuthorizationPolicy for service-search-orchestrator (FedRAMP IA-2(1)), off by default.
+Denies the API port 8000 to every caller except service-api, service-ai, service-resources and
+extraPrincipals, identified by their mTLS ServiceAccount. Metrics (8001) are left alone. Kubelet
+probes on 8000 come from the ambient probe address, which bypasses ztunnel, so they are not affected.
+Only enforced when the namespace is enrolled in Istio ambient.
+*/ -}}
+{{- $ap := .Values.serviceSearchOrchestrator.authorizationPolicy }}
+{{- $np := .Values.serviceSearchOrchestrator.networkPolicy }}
+{{- if and .Values.knowledgeSearch.enabled $ap.enabled }}
+{{- if and $np.enabled (not $np.istioAmbient) }}
+{{- fail "serviceSearchOrchestrator.authorizationPolicy needs the namespace enrolled in Istio ambient: set networkPolicy.istioAmbient to true, otherwise the NetworkPolicy blocks HBONE 15008 and every caller" }}
+{{- end }}
+{{- $prefix := printf "%s/ns/%s/sa" $ap.trustDomain $.Release.Namespace }}
+{{- $serviceApiSA := include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" "service-api" "existingServiceAccount" $.Values.serviceApi.serviceAccountName "context" $) }}
+{{- $serviceAiSA := include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" "service-ai" "existingServiceAccount" $.Values.serviceAi.serviceAccountName "context" $) }}
+{{- $serviceResourcesSA := include "cognigy-common.reloadableConfig.restartCoordinator.serviceAccountName" (dict "serviceName" "service-resources" "existingServiceAccount" $.Values.serviceResources.serviceAccountName "context" $) }}
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: service-search-orchestrator
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    owner-team: carbon
+spec:
+  selector:
+    matchLabels:
+      app: service-search-orchestrator
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - {{ printf "%s/%s" $prefix $serviceApiSA | quote }}
+              - {{ printf "%s/%s" $prefix $serviceAiSA | quote }}
+              - {{ printf "%s/%s" $prefix $serviceResourcesSA | quote }}
+              {{- range $ap.extraPrincipals }}
+              - {{ . | quote }}
+              {{- end }}
+      to:
+        - operation:
+            ports: ["8000"]
+{{- end }}
